@@ -1,8 +1,15 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
+  "fluid": true,
   "functions": {
     "api/tunnel/[...path].js": {
       "maxDuration": 300
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/api/tunnel/control", "destination": "/api/tunnel/control" },
+    { "source": "/api/tunnel/health", "destination": "/api/tunnel/health" },
+    { "source": "/api/tunnel/:name/:rest*", "destination": "/api/tunnel/:name?__path=/:rest*" }
+  ]
 }

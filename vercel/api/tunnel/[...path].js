@@ -161,8 +161,18 @@ async function handlePublicRequest(req, res, url, parts) {
     return;
   }
 
-  const rest = parts.slice(3).join('/');
-  const path = `/${rest}${url.search}`;
+  // Vercel's non-Next.js file routing only handles one dynamic segment.
+  // Multi-segment URLs are rewritten to /api/tunnel/<name>?__path=/<rest>/.
+  const search = new URLSearchParams(url.search);
+  const internalPath = search.get('__path');
+  let path;
+  if (internalPath !== null) {
+    search.delete('__path');
+    const query = search.toString();
+    path = `${internalPath.startsWith('/') ? internalPath : '/' + internalPath}${query ? '?' + query : ''}`;
+  } else {
+    path = `/${parts.slice(3).join('/')}${url.search}`;
+  }
   const id = crypto.randomUUID();
 
   const result = await new Promise((resolve, reject) => {
