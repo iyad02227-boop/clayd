@@ -1,0 +1,17 @@
+name = "cloud-tunnel"
+main = "worker/index.js"
+compatibility_date = "2026-11-29"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "TUNNELS"
+class_name = "TunnelRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TunnelRoom"]
+
+[vars]
+# اتركه فارغاً لاستخدام رابط workers.dev المجاني.
+# إن كان لديك نطاق على Cloudflare اكتب هنا النطاق الأساسي مثل: tunnel.example.com
+BASE_DOMAIN = ""

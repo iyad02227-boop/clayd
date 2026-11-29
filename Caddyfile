@@ -1,0 +1,10 @@
+{
+	email {$CADDY_EMAIL}
+}
+
+{$DOMAIN}, *.{$DOMAIN} {
+	tls {
+		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+	}
+	reverse_proxy tunnel:8080
+}

@@ -1,0 +1,26 @@
+{
+  "name": "cloud-tunnel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-hosted reverse tunnel: expose a local HTTP service on a public subdomain.",
+  "scripts": {
+    "server": "node server/index.js",
+    "client": "node client/index.js",
+    "worker:dev": "wrangler dev --local",
+    "worker:deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261127.1": true
+  }
+}

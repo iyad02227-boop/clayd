@@ -1,0 +1,10 @@
+{
+  "name": "clayd-vercel-relay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vercel Function relay for the clayd reverse tunnel client.",
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
