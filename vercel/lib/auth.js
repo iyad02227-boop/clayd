@@ -32,26 +32,37 @@ export function json(res, status, body) {
   res.end(text);
 }
 
-export async function readJson(req, limit = 4096) {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > limit) {
-      const error = new Error('payload too large');
-      error.status = 413;
-      throw error;
-    }
-    chunks.push(chunk);
-  }
-  if (!size) return {};
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  } catch {
-    const error = new Error('invalid json');
-    error.status = 400;
-    throw error;
-  }
+export function readJson(req, limit = 4096) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let failed = false;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        failed = true;
+        const error = new Error('payload too large');
+        error.status = 413;
+        reject(error);
+      } else {
+        chunks.push(chunk);
+      }
+    });
+    req.on('end', () => {
+      if (failed || !size) {
+        if (!failed) resolve({});
+        return;
+      }
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        const error = new Error('invalid json');
+        error.status = 400;
+        reject(error);
+      }
+    });
+    req.on('error', reject);
+  });
 }
 
 export function passwordVerifier(email, password) {
