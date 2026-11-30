@@ -35,7 +35,7 @@ if (!API_KEY || !SUBDOMAIN) {
 
 Options:
   --server              WebSocket control URL of the relay
-  --api-key             signed API key from /signup (required)
+  --api-key             signed API key from /login (required)
   --token               legacy shared secret (self-hosted relays only)
   --subdomain           public name to claim
   --target              local URL to expose

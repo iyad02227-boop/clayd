@@ -11,8 +11,8 @@ local site ← Node engine ← clayd CLI (Python + SQLite) ← Vercel relay ← 
 ```powershell
 cd C:\Users\iyad0\Clayd\cloud-tunnel
 
-python clayd.py setup          # configure relay + import/create API key
-python clayd.py signup         # or: create account on the clayd site
+python clayd.py setup          # configure relay + verify/import API key
+python clayd.py activate       # or: verify a key directly (no registration)
 python test.py                 # demo site on http://localhost:8080
 
 python clayd.py -i localhost:8080 -o -n myapp
@@ -34,9 +34,10 @@ The demo page prints `press .....` in the `test.py` console and shows the measur
 | URL | What it does |
 | --- | --- |
 | `https://clayd-rust.vercel.app/` | landing page + live relay status |
-| `/signup` | create account, generate and copy API key |
-| `/login` | recover key with email/password or paste a saved key |
+| `/login` | activate an existing key; shows account, expiry, fingerprint |
+| `/signup` | redirects to `/login` (registration is closed) |
 | `/download` | Windows beta placeholder (binary not published yet) |
+| `/app` | hosted dashboard: tunnels refresh every second, key expiry and vault |
 
 No Google OAuth, no Vercel token prompt, no browser popups. The clayd site itself signs keys with the relay secret; the CLI stores them in `C:\Users\iyad0\.clayd\clayd.db`.
 
@@ -47,11 +48,13 @@ python clayd.py status              # relay + key + tunnel health
 python clayd.py whoami              # verify active key
 python clayd.py keys list           # list local keys (* = active)
 python clayd.py keys use 0          # select key by index
-python clayd.py keys create myapp   # create a key through the site API
+python clayd.py keys add <key>      # import a signed key through the site API
 python clayd.py keys delete 0       # delete a local key
-python clayd.py dashboard           # local web dashboard at 127.0.0.1:7777
+python clayd.py dashboard           # hosted web dashboard (opens /app)
+python clayd.py dashboard --local   # legacy local dashboard at 127.0.0.1:7777
 python clayd.py setup               # reconfigure relay/key
-python clayd.py login               # recover a key with credentials
+python clayd.py login --ttl-days 7  # re-issue a key with a chosen lifetime
+python clayd.py activate            # verify and save a key (no signup)
 ```
 
 `clayd.bat` works too: `clayd -i localhost:8080 -o -n myapp`.
@@ -62,6 +65,9 @@ python clayd.py login               # recover a key with credentials
 - API keys are `clayd_<payload>.<HMAC-SHA256>` and are sent in the **first WebSocket frame**, never in a URL or log.
 - The relay verifies HMAC with `crypto.timingSafeEqual`; passwords are turned into a `scrypt` verifier, never stored in plain text.
 - `--api-key` overrides the active local key. Without a valid key the relay closes the socket with `1008 unauthorized`.
+- Keys carry `iat`/`exp`; `/api/auth/me` reports success, the account, remaining time and a SHA-256 fingerprint. Default lifetime is 30 days (max 365).
+- Auth endpoints use a sliding-window guard: 5 failures trigger a 60-second cooldown, mirrored in the browser.
+- Responses set CSP, `nosniff`, `no-referrer`, `DENY` framing and HSTS headers.
 - A legacy master `AUTH_TOKEN` is accepted only for self-hosted relays (localhost), for backward compatibility.
 
 ## Deploy your own relay

@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff"><title>Sign in — Clayd</title>
+<meta name="theme-color" content="#ffffff"><title>Activate your key — Clayd</title>
 <style>
 :root{--line:#e5e5e5;--surface:#f5f5f5;--ink:#000;--muted:#737373}
 *{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#fff;color:var(--ink);font-family:"Geist","Segoe UI",system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:grid;place-items:center;padding:28px}
-.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace}
 #loader{position:fixed;inset:0;background:#fff;display:grid;place-items:center;z-index:99;transition:opacity .45s}#loader.done{opacity:0;pointer-events:none}
 .loadmark{text-align:center}.loadmark svg{width:96px;height:40px}.loadmark path{stroke-dasharray:220;stroke-dashoffset:220;animation:draw .75s forwards}.loadmark circle{opacity:0;animation:fade .25s .6s forwards}.loadmark strong{display:block;margin-top:20px;font-size:44px;letter-spacing:-.045em;opacity:0;transform:translateY(10px);animation:rise .55s .5s forwards}.loadmark small{display:block;margin-top:10px;color:var(--muted);font-size:11px;letter-spacing:.18em;text-transform:uppercase;opacity:0;animation:fade .4s .85s forwards}
 @keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:1}}@keyframes rise{to{opacity:1;transform:none}}
@@ -15,14 +15,17 @@
 .left{border-right:1px solid var(--line);background:var(--surface);padding:40px;display:flex;flex-direction:column;justify-content:space-between;min-height:540px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:19px;letter-spacing:-.03em}.brand svg{width:72px;height:30px}
 blockquote{margin:44px 0 0;font-size:22px;line-height:1.5;letter-spacing:-.03em}blockquote span{background:#000;color:#fff;padding:0 6px}
-.left p{color:var(--muted);font-size:13px;line-height:1.8;margin-top:20px}.left a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.left p{color:var(--muted);font-size:13px;line-height:1.8;margin-top:20px}
+.points{margin-top:26px;display:grid;gap:11px}.point{font-size:13px;display:flex;gap:10px}.point b{font-family:monospace}
 .right{padding:40px 44px;display:flex;flex-direction:column;justify-content:center}
-h1{margin:0 0 6px;font-size:27px;letter-spacing:-.03em;font-weight:600}.sub{color:var(--muted);font-size:14px;margin:0 0 26px}
-label{display:block;font-size:12px;font-weight:500;margin-bottom:7px}input{width:100%;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);outline:none;margin-bottom:14px;font-size:14px}input:focus{border-color:var(--ink)}
-button{height:40px;width:100%;border:0;border-radius:4px;background:var(--ink);color:#fff;font-weight:600;font-size:14px;cursor:pointer}button:hover:not(:disabled){background:#171717}button:disabled{opacity:.5;cursor:wait}
-.err{color:var(--ink);font-size:12px;min-height:17px;margin:-4px 0 8px}.ok{color:var(--ink);font-size:12px;min-height:17px;margin:-4px 0 8px;font-weight:600}
-.divider{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin:20px 0 14px}.divider:before,.divider:after{content:"";height:1px;background:var(--line);flex:1}
-.alt{text-align:center;color:var(--muted);font-size:13px;margin-top:20px}.alt a{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+h1{margin:0 0 6px;font-size:27px;letter-spacing:-.03em;font-weight:600}.sub{color:var(--muted);font-size:14px;margin:0 0 26px;line-height:1.7}
+label{display:block;font-size:12px;font-weight:500;margin-bottom:7px}input{width:100%;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);outline:none;font-size:13px}input:focus{border-color:var(--ink)}input:disabled{background:var(--surface);color:var(--muted)}
+button{height:40px;width:100%;border:0;border-radius:4px;background:var(--ink);color:#fff;font-weight:600;font-size:14px;cursor:pointer}button:hover:not(:disabled){background:#171717}button:disabled{opacity:.45;cursor:not-allowed}
+.err{color:var(--ink);font-size:12px;min-height:17px;margin:12px 0 4px}.ok{color:var(--ink);font-size:12px;min-height:17px;margin:12px 0 4px;font-weight:600}
+.lock{display:none;border:1px solid var(--ink);border-radius:4px;padding:11px 12px;font-size:12px;margin:0 0 14px;font-weight:600}
+.result{display:none;border:1px solid var(--line);border-radius:4px;padding:16px;margin-top:18px}.result.show{display:block}
+.result h3{margin:0 0 12px;font-size:14px}.result div{display:flex;justify-content:space-between;gap:14px;font-size:12px;padding:6px 0;border-bottom:1px solid var(--line)}.result div:last-child{border-bottom:0}.result span{color:var(--muted)}.result b{text-align:right;word-break:break-all}
+.hint{margin-top:18px;color:var(--muted);font-size:12px;line-height:1.8}.hint code{background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:2px 5px}
 @media(max-width:760px){.shell{grid-template-columns:1fr}.left{display:none}.right{padding:32px 24px}}
 </style>
 <style>
@@ -32,57 +35,99 @@ html[data-theme=dark]{filter:invert(1);color-scheme:dark}
 #clayd-tools button:hover{border-color:#000}
 #clayd-tools .dot{width:12px;height:12px;border:1px solid #000;border-radius:50%;background:linear-gradient(90deg,#000 50%,#fff 50%)}
 #clayd-tools [hidden]{display:none!important}
-.toast{bottom:70px!important}
 </style>
 </head>
 <body>
 <div id="loader"><div class="loadmark">
 <svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg>
-<strong>Clayd</strong><small>Signing in</small></div></div>
+<strong>Clayd</strong><small>Activating key</small></div></div>
 <main class="shell">
 <aside class="left">
 <div class="brand"><svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg> Clayd</div>
-<div><blockquote>“Publish a port.<br>Keep the <span>key</span>.<br>Forget the VPS.”</blockquote><p>Your key is derived from your credentials and signed by the relay. Nothing is stored in plain text.</p></div>
-<p>New here? <a href="/signup">Create an account</a></p>
+<div><blockquote>“Publish a port.<br>Keep the <span>key</span>.<br>Forget the VPS.”</blockquote>
+<div class="points"><div class="point"><b>01</b><span>No registration. A signed key is the only credential.</span></div><div class="point"><b>02</b><span>The relay tells you the account and key expiry.</span></div><div class="point"><b>03</b><span>Five failed attempts trigger a 60 second cooldown.</span></div></div></div>
+<p>Dashboard, download and help are always in English.</p>
 </aside>
 <section class="right">
-<h1>Welcome back</h1><p class="sub">Sign in to recover your key, or paste a saved key.</p>
-<form id="f" novalidate><label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com" required>
-<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Your password" required>
-<div class="err" id="err" role="alert"></div><div class="ok" id="ok"></div><button id="submit" type="submit">Sign in</button></form>
-<div class="divider">or use a saved key</div>
-<form id="kf"><label for="key">API key</label><input id="key" class="mono" placeholder="clayd_…" autocomplete="off"><div class="err" id="kerr" role="alert"></div><button id="kbutton" type="submit">Verify key</button></form>
-<p class="alt">Don't have an account? <a href="/signup">Create account</a></p>
+<h1>Activate your key</h1><p class="sub">There is no sign-up. Paste the signed API key generated by your Clayd CLI and the relay will verify the account and its expiry.</p>
+<div class="lock" id="lock" role="alert"></div>
+<form id="kf" novalidate>
+<label for="key">API key</label><input id="key" class="mono" placeholder="clayd_…" autocomplete="off" spellcheck="false">
+<div class="err" id="err" role="alert"></div><div class="ok" id="ok"></div>
+<button id="activate" type="submit">Verify &amp; activate</button>
+</form>
+<div class="result" id="result"><h3>Key accepted</h3>
+<div><span>Account</span><b id="r-name">—</b></div>
+<div><span>Email</span><b id="r-email">—</b></div>
+<div><span>Expires</span><b id="r-expiry">—</b></div>
+<div><span>Time left</span><b id="r-left">—</b></div>
+<div><span>Fingerprint</span><b id="r-fp" class="mono">—</b></div>
+</div>
+<p class="hint">Need a key? Run <code>clayd setup</code> on your machine, or use the key printed by your existing CLI. Keys are signed with HMAC-SHA256 and sent in a header — never in a URL.</p>
 </section>
 </main>
 <script>
 (function(){
  var l=document.getElementById('loader');function done(){l.classList.add('done');setTimeout(function(){l.remove()},500)}
  if(document.readyState==='complete')setTimeout(done,550);else window.addEventListener('load',function(){setTimeout(done,550)});
- var out=document.getElementById('ok'),err=document.getElementById('err'),btn=document.getElementById('submit');
- function finish(key){localStorage.setItem('clayd_key',key);out.textContent='Key saved. Opening dashboard…';setTimeout(function(){location.href='/app'},600)}
- document.getElementById('f').addEventListener('submit',async function(e){e.preventDefault();err.textContent='';out.textContent='';btn.disabled=true;btn.textContent='Signing in…';
- try{var r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('email').value,password:document.getElementById('password').value})});var d=await r.json();if(!r.ok||!d.ok){err.textContent=d.error||'Invalid credentials.';return}finish(d.key)}catch(x){err.textContent='Network error.'}finally{btn.disabled=false;btn.textContent='Sign in'}});
- document.getElementById('kf').addEventListener('submit',async function(e){e.preventDefault();var ke=document.getElementById('kerr');ke.textContent='';var key=document.getElementById('key').value.trim();if(!key){ke.textContent='Paste your key first.';return}
- try{var r=await fetch('/api/auth/me',{headers:{Authorization:'Bearer '+key}});var d=await r.json();if(!r.ok){ke.textContent=d.error||'Invalid key.';return}finish(key)}catch(x){ke.textContent='Network error.'}});
- var saved=localStorage.getItem('clayd_key');if(saved){document.getElementById('key').value=saved;out.textContent='Key found in this browser.'}
+ var keyInput=document.getElementById('key'),btn=document.getElementById('activate'),err=document.getElementById('err'),out=document.getElementById('ok'),lock=document.getElementById('lock'),result=document.getElementById('result');
+ function guard(){try{return JSON.parse(localStorage.getItem('clayd_guard')||'{}')}catch(e){return {}}}
+ function setGuard(g){localStorage.setItem('clayd_guard',JSON.stringify(g))}
+ function tick(){
+  var g=guard(),left=Math.max(0,Math.ceil(((g.until||0)-Date.now())/1000));
+  if(left>0){lock.style.display='block';lock.textContent='Too many failed attempts. Try again in '+left+'s.';keyInput.disabled=true;btn.disabled=true}
+  else{lock.style.display='none';keyInput.disabled=false;btn.disabled=false;if(g.until){localStorage.removeItem('clayd_guard')}}
+ }
+ setInterval(tick,250);tick();
+ function failed(d){
+  var g=guard();g.count=(g.count||0)+1;
+  if(d&&d.locked){g.until=Date.now()+((Number(d.retryAfter)||60)*1000);g.count=5}
+  else if(g.count>=5){g.until=Date.now()+60000;g.count=5}
+  setGuard(g);tick();
+  err.textContent=(d&&d.error?d.error:'The key was rejected.')+(d&&d.remainingAttempts?' · attempts left: '+d.remainingAttempts:'');
+ }
+ function finish(d){
+  localStorage.removeItem('clayd_guard');
+  localStorage.setItem('clayd_key',d.key||keyInput.value.trim());
+  localStorage.setItem('clayd_account',JSON.stringify(d.account||{}));
+  var vault=[];try{vault=JSON.parse(localStorage.getItem('clayd_keys')||'[]');if(!Array.isArray(vault))vault=[]}catch(e){}
+  var k=d.key||keyInput.value.trim();if(!vault.some(function(x){return x.key===k})){vault.unshift({label:'Primary key',key:k,created:Date.now()});localStorage.setItem('clayd_keys',JSON.stringify(vault))}
+  var a=d.account||{};
+  document.getElementById('r-name').textContent=a.name||'—';
+  document.getElementById('r-email').textContent=a.email||'—';
+  document.getElementById('r-expiry').textContent=a.expires?new Date(a.expires).toISOString().slice(0,10):'No expiry';
+  document.getElementById('r-left').textContent=a.remaining||'—';
+  document.getElementById('r-fp').textContent=a.fingerprint||'—';
+  result.classList.add('show');err.textContent='';out.textContent=d.message||'Key accepted. Opening dashboard…';
+  setTimeout(function(){location.href='/app'},1500);
+ }
+ document.getElementById('kf').addEventListener('submit',async function(e){
+  e.preventDefault();err.textContent='';out.textContent='';
+  var key=keyInput.value.trim();if(!key){err.textContent='Paste your API key first.';return}
+  btn.disabled=true;btn.textContent='Verifying…';
+  try{
+   var r=await fetch('/api/auth/me',{headers:{Authorization:'Bearer '+key}});
+   var d=await r.json();
+   if(!r.ok||!d.ok){failed(d);return}
+   finish(Object.assign({key:key},d));
+  }catch(x){err.textContent='Network error. Please retry.'}finally{btn.textContent='Verify & activate';tick()}
+ });
+ var saved=localStorage.getItem('clayd_key');if(saved){keyInput.value=saved;out.textContent='A key is saved in this browser.'}
 })();
 </script>
 <script>
 (function(){
  var root=document.documentElement,meta=document.querySelector('meta[name="theme-color"]');
- var mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
- function isDark(){var s=localStorage.getItem('clayd_theme');return s?s==='dark':!!(mq&&mq.matches)}
- function apply(){var d=isDark();root.setAttribute('data-theme',d?'dark':'light');if(meta)meta.setAttribute('content',d?'#000':'#fff');var b=document.getElementById('clayd-theme');if(b){b.querySelector('.label').textContent=d?'Dark':'Light';b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title='Follows your system until you change it'}}
+ function isDark(){return localStorage.getItem('clayd_theme')==='dark'}
+ function apply(){var d=isDark();root.setAttribute('data-theme',d?'dark':'light');if(meta)meta.setAttribute('content',d?'#000':'#fff');var b=document.getElementById('clayd-theme');if(b){b.querySelector('.label').textContent=d?'Dark':'Light';b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title='Manual mode — saved on this device'}}
  var bar=document.createElement('div');bar.id='clayd-tools';
  var theme=document.createElement('button');theme.id='clayd-theme';theme.type='button';theme.innerHTML='<span class="dot"></span><span class="label">Light</span>';bar.appendChild(theme);
  var logout=document.createElement('button');logout.id='clayd-logout';logout.type='button';logout.textContent='Sign out';bar.appendChild(logout);
  document.body.appendChild(bar);
  theme.addEventListener('click',function(){localStorage.setItem('clayd_theme',isDark()?'light':'dark');apply()});
  function refresh(){logout.hidden=!localStorage.getItem('clayd_key')}
- logout.addEventListener('click',function(){['clayd_key','clayd_account','clayd_keys','clayd_tunnels'].forEach(function(k){localStorage.removeItem(k)});location.href='/login'});
- refresh();window.addEventListener('storage',refresh);
- if(mq){if(mq.addEventListener)mq.addEventListener('change',function(){if(!localStorage.getItem('clayd_theme'))apply()});else if(mq.addListener)mq.addListener(function(){if(!localStorage.getItem('clayd_theme'))apply()})}
+ logout.addEventListener('click',function(){['clayd_key','clayd_account','clayd_keys','clayd_tunnels','clayd_guard'].forEach(function(k){localStorage.removeItem(k)});location.href='/login'});
+ refresh();window.addEventListener('storage',function(){refresh();apply()});
  apply();
 })();
 </script>

@@ -67,7 +67,7 @@ html[data-theme=dark]{filter:invert(1);color-scheme:dark}
 <div class="wrap">
 <header>
 <a class="brand" href="/"><svg viewBox="0 0 96 40" fill="none" aria-hidden="true"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-linejoin="miter" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg> Clayd</a>
-<nav><a class="btn" href="/download">Download</a><a class="btn" href="/login">Sign in</a><a class="btn primary" href="/signup">Create account</a></nav>
+<nav><a class="btn" href="/download">Download</a><a class="btn" href="/app">Dashboard</a><a class="btn primary" href="/login">Activate key</a></nav>
 </header>
 <main>
 <div class="hero">
@@ -75,14 +75,14 @@ html[data-theme=dark]{filter:invert(1);color-scheme:dark}
 <span class="tag"><i></i> v1.0 — zero-config tunneling</span>
 <h1>Publish localhost<br><span>to the world in seconds.</span></h1>
 <p class="lead">A fast, precise reverse tunnel for developers. One command gives your local server a public HTTPS URL with a name you choose. No VPS, no domain, no port forwarding.</p>
-<div class="cta"><a class="btn primary" href="/signup">Start a tunnel</a><a class="btn" href="/download">Install via CLI</a></div>
+<div class="cta"><a class="btn primary" href="/login">Start a tunnel</a><a class="btn" href="/download">Install via CLI</a></div>
 <div class="metrics"><div><b class="mono">&lt; 12ms</b><span>Response overhead</span></div><div><b class="mono">TLS 1.3</b><span>Automatic encryption</span></div><div><b class="mono">HMAC</b><span>Key authentication</span></div></div>
 </div>
 <div class="terminal" aria-label="terminal example">
 <div class="bar"><i></i><i></i><i></i><span class="mono">clayd — zsh</span></div>
-<pre class="mono"><em># create your key at /signup</em>
-$ clayd signup
-<b>✓</b> key saved locally
+<pre class="mono"><em># activate your existing key</em>
+$ clayd setup
+<b>✓</b> key verified · 29 days left
 
 <em># run the demo site</em>
 $ python test.py
@@ -102,7 +102,7 @@ $ curl https://…/api/tunnel/myapp/press
 <h2>Infrastructure built for developer speed</h2>
 <div class="grid">
 <div class="card"><div class="ic mono">01</div><h3>Encrypted transport</h3><p>WSS/TLS by default. The API key is signed and sent in the first frame — never in a URL.</p></div>
-<div class="card"><div class="ic mono">02</div><h3>Precise control</h3><p>Manage active domains, request counts and API keys from your account dashboard.</p></div>
+<div class="card"><div class="ic mono">02</div><h3>Precise control</h3><p>Live tunnel status every second, key expiry, request counts and signed keys in your dashboard.</p></div>
 <div class="card"><div class="ic mono">03</div><h3>Monochrome focus</h3><p>No colour noise. Status, URLs and ports are the only things that matter.</p></div>
 </div>
 </section>
@@ -120,18 +120,16 @@ $ curl https://…/api/tunnel/myapp/press
 <script>
 (function(){
  var root=document.documentElement,meta=document.querySelector('meta[name="theme-color"]');
- var mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
- function isDark(){var s=localStorage.getItem('clayd_theme');return s?s==='dark':!!(mq&&mq.matches)}
- function apply(){var d=isDark();root.setAttribute('data-theme',d?'dark':'light');if(meta)meta.setAttribute('content',d?'#000':'#fff');var b=document.getElementById('clayd-theme');if(b){b.querySelector('.label').textContent=d?'Dark':'Light';b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title='Follows your system until you change it'}}
+ function isDark(){return localStorage.getItem('clayd_theme')==='dark'}
+ function apply(){var d=isDark();root.setAttribute('data-theme',d?'dark':'light');if(meta)meta.setAttribute('content',d?'#000':'#fff');var b=document.getElementById('clayd-theme');if(b){b.querySelector('.label').textContent=d?'Dark':'Light';b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title='Manual mode — saved on this device'}}
  var bar=document.createElement('div');bar.id='clayd-tools';
  var theme=document.createElement('button');theme.id='clayd-theme';theme.type='button';theme.innerHTML='<span class="dot"></span><span class="label">Light</span>';bar.appendChild(theme);
  var logout=document.createElement('button');logout.id='clayd-logout';logout.type='button';logout.textContent='Sign out';bar.appendChild(logout);
  document.body.appendChild(bar);
  theme.addEventListener('click',function(){localStorage.setItem('clayd_theme',isDark()?'light':'dark');apply()});
  function refresh(){logout.hidden=!localStorage.getItem('clayd_key')}
- logout.addEventListener('click',function(){['clayd_key','clayd_account','clayd_keys','clayd_tunnels'].forEach(function(k){localStorage.removeItem(k)});location.href='/login'});
- refresh();window.addEventListener('storage',refresh);
- if(mq){if(mq.addEventListener)mq.addEventListener('change',function(){if(!localStorage.getItem('clayd_theme'))apply()});else if(mq.addListener)mq.addListener(function(){if(!localStorage.getItem('clayd_theme'))apply()})}
+ logout.addEventListener('click',function(){['clayd_key','clayd_account','clayd_keys','clayd_tunnels','clayd_guard'].forEach(function(k){localStorage.removeItem(k)});location.href='/login'});
+ refresh();window.addEventListener('storage',function(){refresh();apply()});
  apply();
 })();
 </script>

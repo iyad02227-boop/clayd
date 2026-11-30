@@ -41,12 +41,12 @@ html[data-theme=dark]{filter:invert(1);color-scheme:dark}
 <div id="loader"><div class="loadmark">
 <svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg>
 <strong>Clayd</strong><small>Download</small></div></div>
-<nav><a class="brand" href="/"><svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg> Clayd</a><a class="btn" href="/signup">Create account</a></nav>
+<nav><a class="brand" href="/"><svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg> Clayd</a><a class="btn" href="/login">Activate key</a></nav>
 <main>
 <h1>Download Clayd</h1><p class="lead">The native Windows build is in beta and not published yet. The Python CLI is the supported way to run Clayd today.</p>
 <div class="hero">
 <div class="left"><span class="os">Windows · x64 · beta</span><h2>clayd-setup.exe</h2><p class="spec">Single-file installer with the Node engine bundled. Adds <code>clayd</code> to PATH and stores your key securely.</p><button disabled>Download — coming soon</button><p class="hint">The binary is not published. This button is intentionally inactive.</p></div>
-<div class="right"><h2 style="font-size:16px;margin-bottom:16px">Use the CLI now</h2><ol><li>Create an account and copy your key at <a href="/signup">/signup</a>.</li><li>Install Python 3 and Node.js.</li><li>Save the key: <code>clayd setup</code>.</li><li>Run <code>python test.py</code> then <code>clayd -i localhost:8080 -o -n myapp</code>.</li><li>Open <a href="/app">your dashboard</a>.</li></ol></div>
+<div class="right"><h2 style="font-size:16px;margin-bottom:16px">Use the CLI now</h2><ol><li>Get your signed key from your existing Clayd CLI.</li><li>Install Python 3 and Node.js.</li><li>Verify and save it: <code>clayd setup</code> — it prints the expiry.</li><li>Run <code>python test.py</code> then <code>clayd -i localhost:8080 -o -n myapp</code>.</li><li>Activate at <a href="/login">/login</a>, then open <a href="/app">your dashboard</a>.</li></ol></div>
 </div>
 </main>
 <footer>Clayd · Windows beta planned · CLI available today.</footer>
@@ -54,18 +54,16 @@ html[data-theme=dark]{filter:invert(1);color-scheme:dark}
 <script>
 (function(){
  var root=document.documentElement,meta=document.querySelector('meta[name="theme-color"]');
- var mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
- function isDark(){var s=localStorage.getItem('clayd_theme');return s?s==='dark':!!(mq&&mq.matches)}
- function apply(){var d=isDark();root.setAttribute('data-theme',d?'dark':'light');if(meta)meta.setAttribute('content',d?'#000':'#fff');var b=document.getElementById('clayd-theme');if(b){b.querySelector('.label').textContent=d?'Dark':'Light';b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title='Follows your system until you change it'}}
+ function isDark(){return localStorage.getItem('clayd_theme')==='dark'}
+ function apply(){var d=isDark();root.setAttribute('data-theme',d?'dark':'light');if(meta)meta.setAttribute('content',d?'#000':'#fff');var b=document.getElementById('clayd-theme');if(b){b.querySelector('.label').textContent=d?'Dark':'Light';b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title='Manual mode — saved on this device'}}
  var bar=document.createElement('div');bar.id='clayd-tools';
  var theme=document.createElement('button');theme.id='clayd-theme';theme.type='button';theme.innerHTML='<span class="dot"></span><span class="label">Light</span>';bar.appendChild(theme);
  var logout=document.createElement('button');logout.id='clayd-logout';logout.type='button';logout.textContent='Sign out';bar.appendChild(logout);
  document.body.appendChild(bar);
  theme.addEventListener('click',function(){localStorage.setItem('clayd_theme',isDark()?'light':'dark');apply()});
  function refresh(){logout.hidden=!localStorage.getItem('clayd_key')}
- logout.addEventListener('click',function(){['clayd_key','clayd_account','clayd_keys','clayd_tunnels'].forEach(function(k){localStorage.removeItem(k)});location.href='/login'});
- refresh();window.addEventListener('storage',refresh);
- if(mq){if(mq.addEventListener)mq.addEventListener('change',function(){if(!localStorage.getItem('clayd_theme'))apply()});else if(mq.addListener)mq.addListener(function(){if(!localStorage.getItem('clayd_theme'))apply()})}
+ logout.addEventListener('click',function(){['clayd_key','clayd_account','clayd_keys','clayd_tunnels','clayd_guard'].forEach(function(k){localStorage.removeItem(k)});location.href='/login'});
+ refresh();window.addEventListener('storage',function(){refresh();apply()});
  apply();
 })();
 </script>

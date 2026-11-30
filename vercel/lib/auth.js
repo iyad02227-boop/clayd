@@ -1,6 +1,9 @@
 import crypto from 'node:crypto';
 
 const PREFIX = 'clayd_';
+export const DEFAULT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+const LIMITS = new Map();
 
 function secret() {
   return String(process.env.AUTH_TOKEN || '');
@@ -21,12 +24,25 @@ export function corsHeaders() {
   };
 }
 
+export function securityHeaders() {
+  return {
+    'x-content-type-options': 'nosniff',
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'no-referrer',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    'cross-origin-opener-policy': 'same-origin',
+    'cross-origin-resource-policy': 'same-origin',
+    'strict-transport-security': 'max-age=31536000; includeSubDomains'
+  };
+}
+
 export function json(res, status, body) {
   const text = JSON.stringify(body);
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(text),
-    'cache-control': 'no-store',
+    'cache-control': 'no-store, max-age=0',
+    ...securityHeaders(),
     ...corsHeaders()
   });
   res.end(text);
@@ -65,24 +81,128 @@ export function readJson(req, limit = 4096) {
   });
 }
 
+/* ------------------------------------------------------------------ guard
+ * Per-instance sliding-window guard. Vercel serverless instances do not
+ * share memory, so the browser keeps the same counter locally as well.
+ */
+function clientId(req) {
+  const forwarded = String((req.headers && req.headers['x-forwarded-for']) || '').split(',')[0].trim();
+  return forwarded || String((req.headers && req.headers['x-real-ip']) || 'local');
+}
+
+function guardOpts(opts) {
+  return {
+    max: Number(opts.max) > 0 ? Number(opts.max) : 5,
+    windowMs: Number(opts.windowMs) > 0 ? Number(opts.windowMs) : 60_000,
+    blockMs: Number(opts.blockMs) > 0 ? Number(opts.blockMs) : 60_000
+  };
+}
+
+function guardKey(req, scope) {
+  return String(scope || 'auth') + ':' + clientId(req).slice(0, 120);
+}
+
+export function guardCheck(req, scope, opts = {}) {
+  if (LIMITS.size > 1000) {
+    const now = Date.now();
+    for (const [id, item] of LIMITS) if (item.reset < now && item.blockedUntil < now) LIMITS.delete(id);
+  }
+  const settings = guardOpts(opts);
+  const id = guardKey(req, scope);
+  const now = Date.now();
+  let item = LIMITS.get(id);
+  if (!item || item.reset <= now) {
+    item = { fails: 0, reset: now + settings.windowMs, blockedUntil: 0 };
+    LIMITS.set(id, item);
+  }
+  if (item.blockedUntil > now) {
+    return { allowed: false, blocked: true, retryAfter: Math.ceil((item.blockedUntil - now) / 1000), fails: item.fails };
+  }
+  if (item.fails >= settings.max) {
+    item.blockedUntil = now + settings.blockMs;
+    item.reset = item.blockedUntil + settings.windowMs;
+    return { allowed: false, blocked: true, retryAfter: Math.ceil(settings.blockMs / 1000), fails: item.fails };
+  }
+  return { allowed: true, blocked: false, retryAfter: 0, fails: item.fails, remaining: settings.max - item.fails };
+}
+
+export function guardFail(req, scope, opts = {}) {
+  const settings = guardOpts(opts);
+  const id = guardKey(req, scope);
+  const item = LIMITS.get(id) || { fails: 0, reset: Date.now() + settings.windowMs, blockedUntil: 0 };
+  item.fails += 1;
+  LIMITS.set(id, item);
+  const missed = settings.max - item.fails;
+  if (missed <= 0) {
+    item.blockedUntil = Date.now() + settings.blockMs;
+    item.reset = item.blockedUntil + settings.windowMs;
+    return { locked: true, retryAfter: Math.ceil(settings.blockMs / 1000), fails: item.fails };
+  }
+  return { locked: false, retryAfter: 0, fails: item.fails, remaining: missed };
+}
+
+export function guardSuccess(req, scope) {
+  LIMITS.delete(guardKey(req, scope));
+}
+
+export function guardForce(req, scope, seconds) {
+  const id = guardKey(req, scope);
+  const item = LIMITS.get(id) || { fails: 0, reset: Date.now() + 60_000, blockedUntil: 0 };
+  item.blockedUntil = Date.now() + Math.max(1, Number(seconds) || 60) * 1000;
+  LIMITS.set(id, item);
+}
+
+export function blockedResponse(res, guard) {
+  json(res, 429, {
+    ok: false,
+    locked: true,
+    retryAfter: guard.retryAfter,
+    error: `Too many failed attempts. Try again in ${guard.retryAfter} seconds.`
+  });
+}
+
+/* ------------------------------------------------------------------- keys */
 export function passwordVerifier(email, password) {
   const material = `${String(email).trim().toLowerCase()}:${String(password)}`;
   return crypto.scryptSync(material, 'clayd-api-key-v1', 32).subarray(0, 16).toString('base64url');
 }
 
-export function createApiKey({ name, email, password, label, id }) {
+export function ttlFrom(value) {
+  const requested = Number(value);
+  if (!Number.isFinite(requested) || requested <= 0) return DEFAULT_TTL_MS;
+  return Math.min(Math.round(requested), MAX_TTL_MS);
+}
+
+export function createApiKey({ name, email, password, label, id, ttlMs, ttlDays }) {
   if (!secret()) throw new Error('AUTH_TOKEN is not configured');
+  const issued = Date.now();
+  const ttl = ttlMs !== undefined ? ttlFrom(ttlMs) : ttlFrom(Number(ttlDays) * 86_400_000);
   const payload = Buffer.from(JSON.stringify({
     v: 1,
+    alg: 'HS256',
     u: String(name || 'clayd-user').slice(0, 64),
     e: String(email).trim().toLowerCase(),
     p: passwordVerifier(email, password),
-    iat: Date.now(),
+    iat: issued,
+    exp: issued + ttl,
     ...(id ? { k: String(id).slice(0, 64) } : {}),
     ...(label ? { l: String(label).slice(0, 48) } : {})
   })).toString('base64url');
   const sig = crypto.createHmac('sha256', secret()).update(payload).digest('base64url');
   return PREFIX + payload + '.' + sig;
+}
+
+export function keyFingerprint(key) {
+  return crypto.createHash('sha256').update(String(key || '')).digest('hex').slice(0, 16).toUpperCase();
+}
+
+export function remainingText(ms) {
+  const minutes = Math.max(0, Math.floor(Number(ms) / 60_000));
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'}`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'}`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? '' : 's'}`;
 }
 
 export function verifyApiKey(key) {
@@ -106,12 +226,21 @@ export function verifyApiKey(key) {
   if (data.v !== 1 || typeof data.e !== 'string' || typeof data.u !== 'string') {
     return { ok: false, reason: 'invalid-key' };
   }
+  const expires = Number(data.exp) || null;
+  const remainingMs = expires ? Math.max(0, expires - Date.now()) : null;
+  if (expires && remainingMs <= 0) return { ok: false, reason: 'expired', expires };
+
   return {
     ok: true,
     account: {
       name: data.u,
       email: data.e,
       created: data.iat,
+      expires,
+      remainingMs,
+      remaining: remainingMs === null ? 'no expiry' : remainingText(remainingMs),
+      fingerprint: keyFingerprint(value),
+      algorithm: data.alg || 'HS256',
       id: data.k || '',
       label: data.l || ''
     }
@@ -135,7 +264,7 @@ export function isMasterToken(token) {
 }
 
 export function keyFromRequest(req) {
-  const auth = String(req.headers.authorization || '');
+  const auth = String((req.headers && req.headers.authorization) || '');
   if (auth.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
   const url = new URL(req.url || '/', 'http://localhost');
   return url.searchParams.get('key') || '';

@@ -1,7 +1,10 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-import { verifyApiKey, isMasterToken, keyFromRequest } from '../../lib/auth.js';
+import {
+  verifyApiKey, isMasterToken, keyFromRequest,
+  guardCheck, guardFail, guardSuccess
+} from '../../lib/auth.js';
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -139,19 +142,32 @@ wss.on('connection', (ws, request, info) => {
 
     if (!authorized) {
       if (message.type !== 'register') return;
+      const guard = guardCheck(request, 'tunnel-register', { max: 5, windowMs: 60_000, blockMs: 60_000 });
+      if (!guard.allowed) {
+        clearTimeout(authTimer);
+        send(ws, { type: 'error', message: `cooldown:${guard.retryAfter}` });
+        setTimeout(() => ws.close(1008, 'cooldown'), 25);
+        return;
+      }
       const result = verifyApiKey(message.api_key);
       if (result.ok) {
+        guardSuccess(request, 'tunnel-register');
         authorize(result.account);
         return;
       }
       // Legacy master secret is accepted only for local/self-hosted relays.
       if (isMasterToken(message.token)) {
+        guardSuccess(request, 'tunnel-register');
         authorize({ name: 'legacy-master', email: '' });
         return;
       }
+      const missed = guardFail(request, 'tunnel-register');
       clearTimeout(authTimer);
-      send(ws, { type: 'error', message: 'unauthorized' });
-      setTimeout(() => ws.close(1008, 'unauthorized'), 25);
+      send(ws, {
+        type: 'error',
+        message: missed.locked ? `cooldown:${missed.retryAfter}` : 'unauthorized'
+      });
+      setTimeout(() => ws.close(1008, missed.locked ? 'cooldown' : 'unauthorized'), 25);
       return;
     }
 

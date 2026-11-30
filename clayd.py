@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """clayd - expose a local website on a public HTTPS URL.
 
-English CLI. Accounts and API keys are created by the clayd site API and
-stored locally in SQLite. Every tunnel requires a valid signed API key.
+English CLI. There is no registration: an existing HMAC-signed API key is
+verified by the relay and stored locally. Every tunnel requires a valid key.
 
 Examples:
-  python clayd.py signup
+  python clayd.py activate
   python clayd.py setup
+  python clayd.py status
   python clayd.py -i localhost:8080 -o -n myapp
   python clayd.py dashboard
   python clayd.py whoami
@@ -62,7 +63,15 @@ def load_json(path: Path, default):
 
 def save_json(path: Path, data):
     ensure_dir()
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
 
 
 def load_config() -> dict:
@@ -102,6 +111,10 @@ def db() -> sqlite3.Connection:
     ensure_dir()
     conn = sqlite3.connect(DB_FILE)
     conn.row_factory = sqlite3.Row
+    try:
+        os.chmod(DB_FILE, 0o600)
+    except OSError:
+        pass
     conn.execute("""
         CREATE TABLE IF NOT EXISTS accounts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -164,6 +177,19 @@ def delete_account(index: int) -> bool:
 
 
 # ---------------------------------------------------------------- network
+class ApiError(RuntimeError):
+    """HTTP failure carrying the relay's JSON message (reason, cooldown, etc.)."""
+
+    def __init__(self, status: int, data: dict):
+        self.status = status
+        self.data = data if isinstance(data, dict) else {}
+        super().__init__(self.data.get("error") or f"HTTP {status}")
+
+    @property
+    def retry_after(self) -> int:
+        return int(self.data.get("retryAfter") or 0)
+
+
 def http_request(url: str, token: str | None = None, method: str = "GET",
                  payload: dict | None = None, timeout: int = 12, parse: bool = True):
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
@@ -173,11 +199,19 @@ def http_request(url: str, token: str | None = None, method: str = "GET",
     if data:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=timeout) as res:
-        body = res.read().decode("utf-8", "replace")
-        if not body:
-            return res.status, {}
-        return res.status, json.loads(body) if parse else body
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            body = res.read().decode("utf-8", "replace")
+            if not body:
+                return res.status, {}
+            return res.status, json.loads(body) if parse else body
+    except urllib.error.HTTPError as error:
+        raw = error.read().decode("utf-8", "replace")
+        try:
+            details = json.loads(raw) if raw else {}
+        except ValueError:
+            details = {}
+        raise ApiError(error.code, details) from None
 
 
 def server_base(cfg: dict, override: str | None = None) -> str:
@@ -235,42 +269,87 @@ def public_base(server: str, name: str) -> str:
 
 
 # ---------------------------------------------------------------- accounts
-def remote_signup(cfg: dict, name: str, email: str, password: str, server=None):
-    status, data = http_request(api_url(cfg, "/api/auth/signup", server), None, "POST",
-                                {"name": name, "email": email, "password": password})
+def format_remaining(ms) -> str:
+    try:
+        minutes = max(0, int(ms) // 60_000)
+    except (TypeError, ValueError):
+        return "no expiry"
+    if minutes < 60:
+        return f"{minutes} minute(s)"
+    hours = minutes // 60
+    if hours < 24:
+        return f"{hours} hour(s)"
+    return f"{hours // 24} day(s)"
+
+
+def describe_error(error: Exception) -> str:
+    if isinstance(error, ApiError):
+        message = str(error)
+        if error.retry_after:
+            message += f" · cooldown {error.retry_after}s"
+        return message
+    return str(error)
+
+
+def remote_activate(cfg: dict, key: str, server=None):
+    """Verify a signed key. No account is created here."""
+    status, data = http_request(api_url(cfg, "/api/auth/me", server), key, "GET")
     if status != 200 or not data.get("ok"):
-        raise RuntimeError(data.get("error", f"HTTP {status}"))
+        raise ApiError(status, data)
+    data["key"] = key
     return data
 
 
-def remote_login(cfg: dict, email: str, password: str, server=None):
+def remote_login(cfg: dict, email: str, password: str, server=None, ttl_days: int = 30):
     status, data = http_request(api_url(cfg, "/api/auth/login", server), None, "POST",
-                                {"email": email, "password": password})
+                                {"email": email, "password": password, "ttlDays": ttl_days})
     if status != 200 or not data.get("ok"):
-        raise RuntimeError(data.get("error", f"HTTP {status}"))
+        raise ApiError(status, data)
     return data
 
 
 def remote_verify(cfg: dict, key: str, server=None):
     status, data = http_request(api_url(cfg, "/api/auth/me", server), key, "GET")
     if status != 200 or not data.get("ok"):
-        raise RuntimeError(data.get("error", f"HTTP {status}"))
+        raise ApiError(status, data)
     return data
 
 
-def cmd_signup(args):
+def show_verified(data: dict, key: str | None = None):
+    account = data.get("account") or {}
+    ok(f"Key accepted · success · {account.get('name', 'clayd-user')} <{account.get('email', '—')}>")
+    expires = account.get("expires")
+    if expires:
+        try:
+            stamp = datetime.fromtimestamp(int(expires) / 1000).strftime("%Y-%m-%d %H:%M")
+        except (OSError, OverflowError, ValueError, TypeError):
+            stamp = str(expires)
+        print(f"   Expires: {stamp} · {format_remaining(account.get('remainingMs'))} left")
+    else:
+        print("   Expires: no expiry")
+    if account.get("fingerprint"):
+        print("   Fingerprint: " + str(account["fingerprint"]))
+    if key:
+        print("   API key: " + key)
+
+
+def cmd_activate(args):
     cfg = load_config()
-    name = args.name or input("   Display name: ").strip()
-    email = args.email or input("   Email address: ").strip()
-    password = args.password or getpass.getpass("   Password (min 8 chars): ")
-    try:
-        data = remote_signup(cfg, name, email, password, args.server)
-    except Exception as e:
-        fail(f"Signup failed: {e}")
+    key = (getattr(args, "api_key", None) or "").strip()
+    if not key:
+        key = getpass.getpass("   Paste API key: ").strip()
+    if not key:
+        fail("Empty key. There is no registration — an issued key is required.")
         return 1
-    save_account(data["account"]["name"], data["account"]["email"], data["key"])
-    ok("Account created and saved in the local database.")
-    print("   API key: " + data["key"])
+    try:
+        data = remote_activate(cfg, key, args.server)
+    except Exception as e:
+        fail(f"Key rejected: {describe_error(e)}")
+        return 1
+    account = data["account"]
+    save_account(account.get("name") or "clayd-user", account.get("email") or "", key)
+    ok("Key verified and saved in the local database.")
+    show_verified(data, key)
     return 0
 
 
@@ -279,14 +358,15 @@ def cmd_login(args):
     email = args.email or input("   Email address: ").strip()
     password = args.password or getpass.getpass("   Password: ")
     try:
-        data = remote_login(cfg, email, password, args.server)
+        data = remote_login(cfg, email, password, args.server, getattr(args, "ttl_days", 30))
     except Exception as e:
-        fail(f"Login failed: {e}")
+        fail(f"Key issue failed: {describe_error(e)}")
         return 1
     account = data.get("account") or {}
     save_account(account.get("name") or email.split("@")[0],
                  account.get("email") or email, data["key"])
-    ok("Signed in. API key saved in the local database.")
+    ok("Key saved in the local database.")
+    show_verified(data, data["key"])
     return 0
 
 
@@ -306,50 +386,34 @@ def cmd_setup(args):
     else:
         fail("Relay is not responding. Check the URL and try again.")
 
-    print("   How do you want to get your API key?")
-    print("     1) Create a new account (recommended)")
-    print("     2) Sign in with email and password")
-    print("     3) Paste an existing key")
-    choice = input("   Choose 1/2/3 [1]: ").strip() or "1"
-    if choice == "1":
-        return cmd_signup(argparse.Namespace(name=None, email=None, password=None, server=server))
+    print("   Clayd has no registration. How do you want to get your key?")
+    print("     1) Paste an existing signed key (recommended)")
+    print("     2) Re-issue a key with email and password")
+    choice = input("   Choose 1/2 [1]: ").strip() or "1"
     if choice == "2":
-        return cmd_login(argparse.Namespace(email=None, password=None, server=server))
-    key = getpass.getpass("   Paste API key: ").strip()
-    if not key:
-        fail("Empty key.")
-        return 1
-    try:
-        data = remote_verify(cfg, key, server)
-        account = data["account"]
-        save_account(account["name"], account["email"], key)
-        ok("Key verified and saved.")
-    except Exception as e:
-        fail(f"Key rejected: {e}")
-        return 1
-    return 0
+        return cmd_login(argparse.Namespace(email=None, password=None, server=server, ttl_days=30))
+    return cmd_activate(argparse.Namespace(api_key=None, server=server))
 
 
 def cmd_whoami(args):
     cfg = load_config()
     account = active_account()
     if not account:
-        fail("No account found. Run: clayd signup")
+        fail("No key found. Run: clayd activate")
         return 1
     try:
         data = remote_verify(cfg, account["key"], args.server)
     except Exception as e:
-        fail(f"API key is not valid: {e}")
+        fail(f"API key is not valid: {describe_error(e)}")
         return 1
-    ok(f"Signed in as {data['account']['name']} <{data['account']['email']}>")
-    print("   Key: " + account["key"])
+    show_verified(data, account["key"])
     return 0
 
 
 def cmd_logout(args):
     with db() as conn:
         conn.execute("UPDATE accounts SET active = 0")
-    ok("Logged out. Run `clayd login` or `clayd signup` to use a key again.")
+    ok("Logged out. Run `clayd activate` to use a key again.")
     return 0
 
 
@@ -359,7 +423,7 @@ def cmd_keys(args):
     action = args.key_action or "list"
     if action == "list":
         if not rows:
-            info("No accounts yet. Run: clayd signup")
+            info("No keys saved. Run: clayd activate")
             return 0
         for i, row in enumerate(rows):
             mark = "*" if row["active"] else " "
@@ -375,16 +439,18 @@ def cmd_keys(args):
             ok(f"Deleted key #{args.key_name}")
         else:
             fail("Invalid index. Run: clayd keys list")
-    elif action == "create":
-        label = args.key_name or "key-" + secrets.token_hex(2)
-        email = f"{label}@clayd.local"
-        password = secrets.token_urlsafe(18)
+    elif action in ("create", "add"):
+        key = (args.key_name or "").strip()
+        if not key:
+            key = getpass.getpass("   Paste signed API key: ").strip()
         try:
-            data = remote_signup(cfg, label, email, password, args.server)
-            save_account(label, email, data["key"])
-            ok(f"Created {label}: {data['key']}")
+            data = remote_activate(cfg, key, args.server)
+            account = data["account"]
+            save_account(account.get("name") or "clayd-user", account.get("email") or "", key)
+            ok("Signed key imported.")
+            show_verified(data, key)
         except Exception as e:
-            fail(f"Could not create key: {e}")
+            fail(f"Key rejected: {describe_error(e)}")
             return 1
     return 0
 
@@ -417,7 +483,7 @@ def cmd_expose(args):
     account = active_account()
     api_key = args.api_key or (account or {}).get("key") or ""
     if not api_key:
-        fail("No API key. Run: clayd signup  (a key is required to connect)")
+        fail("No API key. Run: clayd activate  (a signed key is required to connect)")
         return 1
     try:
         data = remote_verify(cfg, api_key, server)
@@ -561,7 +627,7 @@ def dashboard_html(cfg: dict) -> str:
             "'><button class='danger'>Delete</button></form></td></tr>"
         )
     if not key_rows:
-        key_rows.append("<tr><td colspan='5' class='empty'>No API keys yet. Create one from the clayd site or run `clayd signup`.</td></tr>")
+        key_rows.append("<tr><td colspan='5' class='empty'>No API keys yet. Run `clayd activate` or paste one below.</td></tr>")
 
     return """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>clayd — dashboard</title>
@@ -582,9 +648,8 @@ small{color:#7f90b8}</style></head><body>
 <div class="card"><h2>API keys</h2><table>
 <tr><th>Name</th><th>Email</th><th>Key</th><th>Created</th><th></th></tr>__KEYS__</table>
 <form method="post" action="/account/create" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
-<input name="name" placeholder="Name" required><input name="email" type="email" placeholder="you@example.com" required>
-<input name="password" type="password" placeholder="Password (min 8)" required>
-<button type="submit">Create key</button></form></div>
+<input name="key" placeholder="clayd_… signed API key" required style="flex:1;min-width:260px">
+<button type="submit">Activate key</button></form></div>
 </body></html>""".replace("__SERVER__", html.escape(str(cfg.get("server") or "-"))) \
             .replace("__TIME__", now()) \
             .replace("__ROWS__", "".join(rows)) \
@@ -683,14 +748,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
         elif path == "/keys/delete":
             delete_account(int_or_none(form.get("index", ["-1"])[0]) or -1)
         elif path == "/account/create":
-            name = form.get("name", [""])[0].strip() or "key-" + secrets.token_hex(2)
-            email = form.get("email", [""])[0].strip()
-            password = form.get("password", [""])[0]
+            key = form.get("key", [""])[0].strip()
             try:
-                data = remote_signup(cfg, name, email, password)
-                save_account(data["account"]["name"], data["account"]["email"], data["key"])
+                data = remote_activate(cfg, key)
+                account = data["account"]
+                save_account(account.get("name") or "clayd-user", account.get("email") or "", key)
+                ok("Dashboard key activated · " + str(account.get("remaining") or "no expiry"))
             except Exception as e:
-                fail(f"Dashboard signup failed: {e}")
+                fail(f"Dashboard key rejected: {describe_error(e)}")
         self._redirect("/")
 
 
@@ -745,9 +810,9 @@ def cmd_status(args):
     if account:
         try:
             data = remote_verify(cfg, account["key"], server)
-            ok(f"API key valid for {data['account']['email']}")
+            show_verified(data)
         except Exception as e:
-            fail(f"API key invalid: {e}")
+            fail(f"API key invalid: {describe_error(e)}")
     else:
         fail("No API key saved.")
     for name, item in load_state().items():
@@ -768,14 +833,13 @@ def build_parser():
 
     setup = sub.add_parser("setup", help="configure the relay and import an API key")
     setup.add_argument("--server")
-    signup = sub.add_parser("signup", help="create an account and API key")
-    signup.add_argument("--name")
-    signup.add_argument("--email")
-    signup.add_argument("--password")
-    signup.add_argument("--server")
-    login = sub.add_parser("login", help="recover a key with email and password")
+    activate = sub.add_parser("activate", help="verify and save an existing API key (no registration)")
+    activate.add_argument("--api-key")
+    activate.add_argument("--server")
+    login = sub.add_parser("login", help="re-issue a key with email and password")
     login.add_argument("--email")
     login.add_argument("--password")
+    login.add_argument("--ttl-days", type=int, default=30, help="key lifetime in days (1-365)")
     login.add_argument("--server")
     sub.add_parser("whoami", help="verify the active API key")
     sub.add_parser("logout", help="deactivate the local API key")
@@ -784,7 +848,7 @@ def build_parser():
     dash.add_argument("--local", action="store_true", help="run the legacy local dashboard")
     sub.add_parser("status", help="check relay, key and tunnels")
     keys = sub.add_parser("keys", help="manage local API keys")
-    keys.add_argument("key_action", nargs="?", choices=["list", "create", "use", "delete"])
+    keys.add_argument("key_action", nargs="?", choices=["list", "add", "create", "use", "delete"])
     keys.add_argument("key_name", nargs="?")
     keys.add_argument("--server")
     return p
@@ -794,8 +858,8 @@ def main():
     args = build_parser().parse_args()
     if args.command == "setup":
         return cmd_setup(args)
-    if args.command == "signup":
-        return cmd_signup(args)
+    if args.command == "activate":
+        return cmd_activate(args)
     if args.command == "login":
         return cmd_login(args)
     if args.command == "whoami":
