@@ -120,7 +120,7 @@ def normalize_target(raw: str) -> str:
 
 
 def http_request(url: str, token: str | None = None, method: str = "GET",
-                 payload: dict | None = None, timeout: int = 10):
+                 payload: dict | None = None, timeout: int = 10, parse: bool = True):
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     headers = {"Accept": "application/json"}
     if token:
@@ -130,7 +130,9 @@ def http_request(url: str, token: str | None = None, method: str = "GET",
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     with urllib.request.urlopen(req, timeout=timeout) as res:
         body = res.read().decode("utf-8", "replace")
-        return res.status, json.loads(body) if body else {}
+        if not body:
+            return res.status, {}
+        return res.status, json.loads(body) if parse else body
 
 
 def check_relay(server: str):
@@ -146,7 +148,7 @@ def check_relay(server: str):
 def check_tunnel(url: str):
     started = time.perf_counter()
     try:
-        status, _ = http_request(url, timeout=6)
+        status, _ = http_request(url, timeout=6, parse=False)
         return status, round((time.perf_counter() - started) * 1000)
     except urllib.error.HTTPError as e:
         return e.code, round((time.perf_counter() - started) * 1000)
