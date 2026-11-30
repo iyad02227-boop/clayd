@@ -10,6 +10,7 @@
   "rewrites": [
     { "source": "/api/tunnel/control", "destination": "/api/tunnel/control" },
     { "source": "/api/tunnel/health", "destination": "/api/tunnel/health" },
+    { "source": "/api/tunnel/:name/", "destination": "/api/tunnel/:name?__path=/" },
     { "source": "/api/tunnel/:name/:rest*", "destination": "/api/tunnel/:name?__path=/:rest*" }
   ]
 }
