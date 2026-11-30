@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d1c"><title>Download — clayd</title>
+<style>
+:root{--bg:#080d1c;--line:#26345a;--text:#eef3ff;--muted:#9aa9cc;--blue:#6c9bff;--green:#5ce0a0}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);background:radial-gradient(820px 520px at 85% 0%,#1c2e63 0,transparent 62%),var(--bg);padding:28px}
+nav{max-width:940px;margin:0 auto 42px;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:11px;font-weight:750;font-size:19px}.mark{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#6c9bff,#8b6cff);display:grid;place-items:center}
+a.btn{padding:10px 15px;border-radius:10px;border:1px solid var(--line);background:#111b34;color:var(--text);text-decoration:none;font-size:13px;font-weight:650}
+main{max-width:940px;margin:auto}
+h1{font-size:38px;letter-spacing:-1.6px;margin:0 0 10px}.lead{color:var(--muted);line-height:1.8;margin:0 0 34px;max-width:640px}
+.heroCard{display:grid;grid-template-columns:1fr .9fr;gap:0;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:#0d152bcc;box-shadow:0 30px 90px #0007}
+.left,.right{padding:34px}.right{border-left:1px solid var(--line);background:linear-gradient(160deg,#162244,#0b1327)}
+.os{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:#bcd0ff;margin-bottom:18px}
+h2{margin:0 0 8px;font-size:22px}.spec{color:var(--muted);font-size:13.5px;line-height:1.9;margin:0 0 24px}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:#1b2747;color:#8fa2cb;font:inherit;font-weight:700;cursor:not-allowed}
+.hint{color:#7183ab;font-size:12px;margin:12px 0 0;text-align:center}
+.steps{counter-reset:s;display:grid;gap:14px;margin:0;padding:0;list-style:none}
+.steps li{position:relative;padding-left:40px;color:#cbd8f7;font-size:13.5px;line-height:1.7}
+.steps li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:8px;background:#1b2a4d;color:var(--blue);display:grid;place-items:center;font-weight:700;font-size:12px}
+code{font-family:ui-monospace,Consolas,monospace;background:#0a1226;border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:#c8d6ff}
+footer{max-width:940px;margin:32px auto 0;color:#7183ab;font-size:12.5px}
+@media(max-width:760px){.heroCard{grid-template-columns:1fr}.right{border-left:0;border-top:1px solid var(--line)}h1{font-size:31px}}
+</style>
+</head>
+<body>
+<nav><a class="brand" href="/"><span class="mark">c</span> clayd</a><a class="btn" href="/signup">Create account</a></nav>
+<main>
+  <h1>Download clayd</h1>
+  <p class="lead">The native Windows build is in beta. It is not published yet — the Python CLI below is the supported way to run clayd today.</p>
+  <div class="heroCard">
+    <div class="left">
+      <span class="os">⊞ Windows · x64 · beta</span>
+      <h2>clayd-setup.exe</h2>
+      <p class="spec">Single-file installer with the Node engine bundled. Adds <code>clayd</code> to PATH and stores your key in the Windows credential store.</p>
+      <button disabled>Download · Coming soon</button>
+      <p class="hint">No binary is published yet. This button is intentionally inactive.</p>
+    </div>
+    <div class="right">
+      <h2 style="font-size:17px;margin-bottom:16px">Use the CLI now</h2>
+      <ol class="steps">
+        <li>Create an account and copy your API key at <a href="/signup" style="color:var(--blue)">/signup</a>.</li>
+        <li>Install Python 3 and Node.js, then run <code>pip install -r requirements.txt</code>.</li>
+        <li>Save the key: <code>clayd setup</code>.</li>
+        <li>Run <code>python test.py</code> and <code>clayd -i localhost:8080 -o -n myapp</code>.</li>
+      </ol>
+    </div>
+  </div>
+</main>
+<footer>clayd · Windows beta is planned · CLI is available today.</footer>
+</body>
+</html>

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""clayd - expose a local website on a public https URL via a Vercel relay.
+"""clayd - expose a local website on a public HTTPS URL.
+
+English CLI. Accounts and API keys are created by the clayd site API and
+stored locally in SQLite. Every tunnel requires a valid signed API key.
 
 Examples:
+  python clayd.py signup
   python clayd.py setup
-  python clayd.py -i localhost:8080 -o -n clayd
+  python clayd.py -i localhost:8080 -o -n myapp
   python clayd.py dashboard
-  python clayd.py status
-  python clayd.py keys create mykey
+  python clayd.py whoami
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import os
 import queue
 import re
 import secrets
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -27,7 +31,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import webbrowser
 from datetime import datetime
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,12 +39,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 CONFIG_DIR = Path.home() / ".clayd"
 CONFIG_FILE = CONFIG_DIR / "config.json"
+DB_FILE = CONFIG_DIR / "clayd.db"
 STATE_FILE = CONFIG_DIR / "tunnels.json"
 CLIENT_JS = ROOT / "client" / "index.js"
 DEFAULT_SERVER = "https://clayd-rust.vercel.app"
-DEFAULT_PROJECT = "clayd"
 NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
-RESERVED = {"control", "health", "admin", "api", "dashboard", "login"}
+RESERVED = {"control", "health", "admin", "api", "signup", "login", "download"}
 DASH_CTX: dict = {}
 
 
@@ -94,35 +97,78 @@ def fail(msg):
     print("[-] " + msg, flush=True)
 
 
-def control_url(server: str) -> str:
-    base = server.rstrip("/")
-    if base.startswith("https://"):
-        return "wss://" + base[len("https://"):] + "/api/tunnel/control"
-    if base.startswith("http://"):
-        return "ws://" + base[len("http://"):] + "/api/tunnel/control"
-    return "wss://" + base + "/api/tunnel/control"
+# ---------------------------------------------------------------- sqlite
+def db() -> sqlite3.Connection:
+    ensure_dir()
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE,
+            key TEXT NOT NULL,
+            created TEXT NOT NULL,
+            active INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+    return conn
 
 
-def public_base(server: str, name: str) -> str:
-    return server.rstrip("/") + "/api/tunnel/" + name + "/"
+def save_account(name: str, email: str, key: str) -> int:
+    with db() as conn:
+        conn.execute("UPDATE accounts SET active = 0")
+        conn.execute(
+            "INSERT OR REPLACE INTO accounts (name, email, key, created, active) VALUES (?,?,?,?,1)",
+            (name, email, key, now()),
+        )
+        row = conn.execute("SELECT id FROM accounts WHERE email = ?", (email,)).fetchone()
+        return int(row["id"])
 
 
-def normalize_target(raw: str) -> str:
-    raw = raw.strip()
-    if "://" in raw:
-        return raw.rstrip("/")
-    if re.match(r"^[^:/]+:\d+", raw):
-        return "http://" + raw.rstrip("/")
-    if re.match(r"^[^:/]+:\d+/", raw):
-        return "http://" + raw.rstrip("/")
-    # "localhost8080" / "localhost" -> assume the demo port 8080
-    return "http://" + raw.rstrip("/") + ":8080"
+def list_accounts() -> list[dict]:
+    with db() as conn:
+        return [dict(r) for r in conn.execute(
+            "SELECT id, name, email, key, created, active FROM accounts ORDER BY id")]
 
 
+def active_account() -> dict | None:
+    rows = list_accounts()
+    for row in rows:
+        if row["active"]:
+            return row
+    return rows[-1] if rows else None
+
+
+def use_account(index: int) -> bool:
+    rows = list_accounts()
+    if not 0 <= index < len(rows):
+        return False
+    with db() as conn:
+        conn.execute("UPDATE accounts SET active = 0")
+        conn.execute("UPDATE accounts SET active = 1 WHERE id = ?", (rows[index]["id"],))
+    return True
+
+
+def delete_account(index: int) -> bool:
+    rows = list_accounts()
+    if not 0 <= index < len(rows):
+        return False
+    removed = rows[index]
+    with db() as conn:
+        conn.execute("DELETE FROM accounts WHERE id = ?", (removed["id"],))
+        if removed["active"]:
+            remaining = conn.execute("SELECT id FROM accounts ORDER BY id DESC LIMIT 1").fetchone()
+            if remaining:
+                conn.execute("UPDATE accounts SET active = 1 WHERE id = ?", (remaining["id"],))
+    return True
+
+
+# ---------------------------------------------------------------- network
 def http_request(url: str, token: str | None = None, method: str = "GET",
-                 payload: dict | None = None, timeout: int = 10, parse: bool = True):
+                 payload: dict | None = None, timeout: int = 12, parse: bool = True):
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": "application/json", "User-Agent": "clayd-cli/2.0"}
     if token:
         headers["Authorization"] = "Bearer " + token
     if data:
@@ -133,6 +179,14 @@ def http_request(url: str, token: str | None = None, method: str = "GET",
         if not body:
             return res.status, {}
         return res.status, json.loads(body) if parse else body
+
+
+def server_base(cfg: dict, override: str | None = None) -> str:
+    return (override or cfg.get("server") or DEFAULT_SERVER).rstrip("/")
+
+
+def api_url(cfg: dict, path: str, override: str | None = None) -> str:
+    return server_base(cfg, override) + path
 
 
 def check_relay(server: str):
@@ -148,7 +202,7 @@ def check_relay(server: str):
 def check_tunnel(url: str):
     started = time.perf_counter()
     try:
-        status, _ = http_request(url, timeout=6, parse=False)
+        status, _ = http_request(url, timeout=8, parse=False)
         return status, round((time.perf_counter() - started) * 1000)
     except urllib.error.HTTPError as e:
         return e.code, round((time.perf_counter() - started) * 1000)
@@ -156,133 +210,224 @@ def check_tunnel(url: str):
         return None, round((time.perf_counter() - started) * 1000)
 
 
-# ---------------------------------------------------------------- setup
-def vercel_identity(token: str):
-    try:
-        _, data = http_request("https://api.vercel.com/v2/user", token, timeout=10)
-        return data.get("username") or data.get("name") or data.get("email") or "unknown"
-    except Exception:
-        return None
+def normalize_target(raw: str) -> str:
+    raw = raw.strip()
+    if "://" in raw:
+        return raw.rstrip("/")
+    match = re.match(r"^([a-zA-Z][\w.-]*)(\d{2,5})$", raw)
+    if match:
+        return f"http://{match.group(1)}:{match.group(2)}"
+    if re.match(r"^[^:/]+:\d+(/.*)?$", raw):
+        return "http://" + raw.rstrip("/")
+    return "http://" + raw.rstrip("/") + ":8080"
 
 
-def set_vercel_env(token: str, project: str, key: str, value: str):
-    url = "https://api.vercel.com/v9/projects/" + urllib.parse.quote(project) + "/env"
-    payload = {"key": key, "value": value, "target": ["production"], "type": "secret"}
-    try:
-        http_request(url, token, "POST", payload, 15)
-        return True, "تمت الإضافة"
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", "replace")
-        if e.code == 409:
-            return False, "موجود مسبقاً (لا حاجة لتغييره)"
-        return False, f"فشل ({e.code}): {body[:180]}"
-    except Exception as e:
-        return False, f"فشل: {e}"
+def control_url(server: str) -> str:
+    base = server.rstrip("/")
+    if base.startswith("https://"):
+        return "wss://" + base[len("https://"):] + "/api/tunnel/control"
+    if base.startswith("http://"):
+        return "ws://" + base[len("http://"):] + "/api/tunnel/control"
+    return "wss://" + base + "/api/tunnel/control"
 
 
-def cmd_setup():
-    print("\n  clayd setup — اربط أداتك بمشروع Vercel\n" + "  " + "-" * 46)
+def public_base(server: str, name: str) -> str:
+    return server.rstrip("/") + "/api/tunnel/" + name + "/"
+
+
+# ---------------------------------------------------------------- accounts
+def remote_signup(cfg: dict, name: str, email: str, password: str, server=None):
+    status, data = http_request(api_url(cfg, "/api/auth/signup", server), None, "POST",
+                                {"name": name, "email": email, "password": password})
+    if status != 200 or not data.get("ok"):
+        raise RuntimeError(data.get("error", f"HTTP {status}"))
+    return data
+
+
+def remote_login(cfg: dict, email: str, password: str, server=None):
+    status, data = http_request(api_url(cfg, "/api/auth/login", server), None, "POST",
+                                {"email": email, "password": password})
+    if status != 200 or not data.get("ok"):
+        raise RuntimeError(data.get("error", f"HTTP {status}"))
+    return data
+
+
+def remote_verify(cfg: dict, key: str, server=None):
+    status, data = http_request(api_url(cfg, "/api/auth/me", server), key, "GET")
+    if status != 200 or not data.get("ok"):
+        raise RuntimeError(data.get("error", f"HTTP {status}"))
+    return data
+
+
+def cmd_signup(args):
     cfg = load_config()
-    info("خيارات الدخول إلى Vercel:")
-    print("   1) الدخول عبر المتصفح (Google / حساب Vercel) ثم نسخ التوكن  [الموصى به]")
-    print("   2) إدخال التوكن يدوياً")
-    choice = input("   اختر 1 أو 2 [1]: ").strip() or "1"
-
-    if choice == "1":
-        info("سأفتح صفحة دخول Vercel — سجّل الدخول بـ Google أو أنشئ حساباً،")
-        info("ثم افتح https://vercel.com/account/tokens وانسخ توكناً جديداً.")
-        try:
-            webbrowser.open("https://vercel.com/account/tokens")
-        except Exception:
-            pass
-        input("   بعد نسخ التوكن، اضغط Enter للمتابعة...")
-    token = getpass("   الصق Vercel API token: ").strip()
-    if not token:
-        fail("التوكن فارغ — تم الإلغاء.")
+    name = args.name or input("   Display name: ").strip()
+    email = args.email or input("   Email address: ").strip()
+    password = args.password or getpass.getpass("   Password (min 8 chars): ")
+    try:
+        data = remote_signup(cfg, name, email, password, args.server)
+    except Exception as e:
+        fail(f"Signup failed: {e}")
         return 1
-
-    account = vercel_identity(token)
-    if account:
-        ok(f"التوكن صالح — الحساب: {account}")
-    else:
-        fail("لم أتحقق من التوكن عبر API؛ سأكمل بأي حال. تأكد من صلاحيته.")
-
-    server = input(f"   رابط مشروع Vercel [{cfg.get('server', DEFAULT_SERVER)}]: ").strip() \
-        or cfg.get("server", DEFAULT_SERVER)
-    project = input(f"   اسم مشروع Vercel [{cfg.get('project', DEFAULT_PROJECT)}]: ").strip() \
-        or cfg.get("project", DEFAULT_PROJECT)
-
-    tunnel_token = cfg.get("tunnel_token") or secrets.token_hex(24)
-    custom = input("   كلمة سر النفق (AUTH_TOKEN) — اتركها فارغة لتوليد واحدة قوية: ").strip()
-    if custom:
-        tunnel_token = custom
-
-    password = cfg.get("dashboard_password") or secrets.token_hex(8)
-    cfg.update({
-        "vercel_token": token,
-        "account": account or cfg.get("account"),
-        "project": project,
-        "server": server,
-        "tunnel_token": tunnel_token,
-        "dashboard_password": password,
-        "api_keys": cfg.get("api_keys", []),
-        "setup_at": now(),
-    })
-    save_config(cfg)
-    ok(f"تم الحفظ في {CONFIG_FILE}")
-    print(f"   كلمة سر لوحة التحكم: {password}")
-    print(f"   كلمة سر النفق:       {tunnel_token}")
-
-    if input("   هل تريد تحديث AUTH_TOKEN على Vercel عبر API؟ [y/N]: ").strip().lower() in ("y", "yes"):
-        good, msg = set_vercel_env(token, project, "AUTH_TOKEN", tunnel_token)
-        print(("   [+] " if good else "   [*] ") + msg)
-        info("إن غيّرت القيمة، أعد النشر من لوحة Vercel أو بـ git push.")
-
-    ok("جاهز! جرّب: clayd -i localhost:8080 -o -n clayd")
+    save_account(data["account"]["name"], data["account"]["email"], data["key"])
+    ok("Account created and saved in the local database.")
+    print("   API key: " + data["key"])
     return 0
+
+
+def cmd_login(args):
+    cfg = load_config()
+    email = args.email or input("   Email address: ").strip()
+    password = args.password or getpass.getpass("   Password: ")
+    try:
+        data = remote_login(cfg, email, password, args.server)
+    except Exception as e:
+        fail(f"Login failed: {e}")
+        return 1
+    account = data.get("account") or {}
+    save_account(account.get("name") or email.split("@")[0],
+                 account.get("email") or email, data["key"])
+    ok("Signed in. API key saved in the local database.")
+    return 0
+
+
+def cmd_setup(args):
+    cfg = load_config()
+    print("\n  clayd setup — local configuration (no Vercel token needed)\n" + "  " + "-" * 55)
+    server = args.server or input(
+        f"   Relay URL [{cfg.get('server', DEFAULT_SERVER)}]: ").strip() or cfg.get("server", DEFAULT_SERVER)
+    cfg["server"] = server
+    cfg.setdefault("dashboard_password", secrets.token_hex(8))
+    save_config(cfg)
+    ok(f"Relay saved: {server}")
+
+    health = check_relay(server)
+    if health:
+        ok(f"Relay online · authentication: {health.get('auth', 'api-key')}")
+    else:
+        fail("Relay is not responding. Check the URL and try again.")
+
+    print("   How do you want to get your API key?")
+    print("     1) Create a new account (recommended)")
+    print("     2) Sign in with email and password")
+    print("     3) Paste an existing key")
+    choice = input("   Choose 1/2/3 [1]: ").strip() or "1"
+    if choice == "1":
+        return cmd_signup(argparse.Namespace(name=None, email=None, password=None, server=server))
+    if choice == "2":
+        return cmd_login(argparse.Namespace(email=None, password=None, server=server))
+    key = getpass.getpass("   Paste API key: ").strip()
+    if not key:
+        fail("Empty key.")
+        return 1
+    try:
+        data = remote_verify(cfg, key, server)
+        account = data["account"]
+        save_account(account["name"], account["email"], key)
+        ok("Key verified and saved.")
+    except Exception as e:
+        fail(f"Key rejected: {e}")
+        return 1
+    return 0
+
+
+def cmd_whoami(args):
+    cfg = load_config()
+    account = active_account()
+    if not account:
+        fail("No account found. Run: clayd signup")
+        return 1
+    try:
+        data = remote_verify(cfg, account["key"], args.server)
+    except Exception as e:
+        fail(f"API key is not valid: {e}")
+        return 1
+    ok(f"Signed in as {data['account']['name']} <{data['account']['email']}>")
+    print("   Key: " + account["key"])
+    return 0
+
+
+def cmd_keys(args):
+    cfg = load_config()
+    rows = list_accounts()
+    action = args.key_action or "list"
+    if action == "list":
+        if not rows:
+            info("No accounts yet. Run: clayd signup")
+            return 0
+        for i, row in enumerate(rows):
+            mark = "*" if row["active"] else " "
+            print(f"   [{i}]{mark} {row['name']} <{row['email']}> · {row['created']}")
+            print(f"       {row['key']}")
+    elif action == "use":
+        if use_account(int_or_none(args.key_name) or -1):
+            ok(f"Active key changed to #{args.key_name}")
+        else:
+            fail("Invalid index. Run: clayd keys list")
+    elif action == "delete":
+        if delete_account(int_or_none(args.key_name) or -1):
+            ok(f"Deleted key #{args.key_name}")
+        else:
+            fail("Invalid index. Run: clayd keys list")
+    elif action == "create":
+        label = args.key_name or "key-" + secrets.token_hex(2)
+        email = f"{label}@clayd.local"
+        password = secrets.token_urlsafe(18)
+        try:
+            data = remote_signup(cfg, label, email, password, args.server)
+            save_account(label, email, data["key"])
+            ok(f"Created {label}: {data['key']}")
+        except Exception as e:
+            fail(f"Could not create key: {e}")
+            return 1
+    return 0
+
+
+def int_or_none(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 # ---------------------------------------------------------------- expose
 def cmd_expose(args):
     cfg = load_config()
-    if not cfg:
-        fail("لا يوجد إعداد. شغّل: clayd setup")
-        if input("   أأشغّل الإعداد الآن؟ [Y/n]: ").strip().lower() not in ("n", "no"):
-            cmd_setup()
-            cfg = load_config()
-        if not cfg:
-            return 1
-
     server = args.server or cfg.get("server", DEFAULT_SERVER)
     health = check_relay(server)
     if not health:
-        fail(f"الخادم لا يستجيب: {server}")
-        fail("تأكد أن مشروع Vercel منشور وأن الرابط صحيح (clayd setup).")
+        fail(f"Relay is not responding: {server}")
         return 1
-    ok(f"Vercel يعمل — الأنفاق المتصلة حالياً: {health.get('tunnels', '?')}")
+    ok(f"Relay online · auth={health.get('auth', 'api-key')} · active tunnels={health.get('tunnels', '?')}")
 
     target = normalize_target(args.input)
     name = (args.name or "").strip().lower()
     if not name:
-        name = input("   اختر اسم النطاق/النفق (مثال clayd): ").strip().lower()
+        name = input("   Choose a tunnel name (e.g. myapp): ").strip().lower()
     if not NAME_RE.match(name) or name in RESERVED:
-        fail(f"الاسم غير صالح: {name!r} (استخدم أرقاماً/حروفاً صغيرة وشرطات، بدون {sorted(RESERVED)})")
+        fail(f"Invalid or reserved name: {name!r}")
         return 1
 
-    token = args.token or cfg.get("tunnel_token") or ""
-    if not token:
-        fail("لا توجد كلمة سر نفق — شغّل clayd setup")
+    account = active_account()
+    api_key = args.api_key or (account or {}).get("key") or ""
+    if not api_key:
+        fail("No API key. Run: clayd signup  (a key is required to connect)")
         return 1
+    try:
+        data = remote_verify(cfg, api_key, server)
+    except Exception as e:
+        fail(f"API key rejected by the relay: {e}")
+        return 1
+    ok(f"Authenticated as {data['account']['name']}")
 
     if not CLIENT_JS.exists():
-        fail(f"لم أجد محرك العميل: {CLIENT_JS}")
+        fail(f"Node engine not found: {CLIENT_JS}")
         return 1
 
     ws = control_url(server)
-    cmd = ["node", str(CLIENT_JS), "--server", ws, "--token", token,
+    cmd = ["node", str(CLIENT_JS), "--server", ws, "--api-key", api_key,
            "--subdomain", name, "--target", target]
-    info("تشغيل العميل: " + " ".join(cmd[:2]) + " ...")
-
+    info("Starting Node tunnel engine...")
     proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, bufsize=1)
     lines: queue.Queue = queue.Queue()
@@ -311,8 +456,9 @@ def cmd_expose(args):
             break
 
     if not ready_url:
-        fail("لم يتصل العميل خلال 25 ثانية — راجع التوكن/الرابط أعلاه.")
-        proc.terminate()
+        fail("Tunnel did not connect in 25s. Check the key and relay logs above.")
+        if proc.poll() is None:
+            proc.terminate()
         return 1
 
     url = ready_url.rstrip("/") + "/"
@@ -323,11 +469,12 @@ def cmd_expose(args):
         "url": url,
         "pid": proc.pid,
         "server": server,
+        "account": data["account"]["name"],
         "started": now(),
     }
     save_state(state)
-    ok(f"الرابط العام: {url}")
-    info("لإيقاف النفق: اضغط Ctrl+C أو استخدم clayd dashboard")
+    ok(f"Public URL: {url}")
+    info("Press Ctrl+C to stop, or use `clayd dashboard`.")
 
     try:
         while True:
@@ -335,14 +482,14 @@ def cmd_expose(args):
                 line = lines.get(timeout=0.5)
             except queue.Empty:
                 if proc.poll() is not None:
-                    fail("انقطع اتصال العميل — أعد المحاولة.")
+                    fail("Tunnel engine exited. Reconnect with clayd.")
                     break
                 continue
             if line is None:
                 break
             print(line, flush=True)
     except KeyboardInterrupt:
-        print("\n[*] إيقاف..." , flush=True)
+        print("\n[*] Stopping...", flush=True)
     finally:
         if proc.poll() is None:
             proc.terminate()
@@ -353,98 +500,95 @@ def cmd_expose(args):
 
 
 # ---------------------------------------------------------------- dashboard
-LOGIN_PAGE = """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>clayd —login</title><style>
-body{font-family:system-ui,sans-serif;background:#0b1020;color:#eaf0ff;display:grid;
-place-items:center;min-height:100vh;margin}.box{background:#141c35;padding:36px;border-radius:20px;
-width:min(400px,90vw);box-shadow:0 24px 70px #0009}h1{margin:0 0 6px;font-size:24px}
-p{color:#9fb0d9;font-size:14px;margin:0 0 22px}input,button{width:100%;box-sizing:border-box;
-padding:13px;border-radius:10px;border:1px solid #2b3a63;background:#0e1730;color:white;font-size:15px}
-button{background:#5b8cff;border:0;cursor:pointer;margin-top:12px;font-weight:bold}
-button:hover{background:#4a79e6}a{color:#8fb4ff;text-decoration:none}
-.err{color:#ff8b8b;margin-top:12px;font-size:14px}
-</style></head><body><div class="box"><h1>clayd</h1>
-<p>لوحة التحكم — سجّل الدخول بكلمة سر الإعداد</p>
-<form method="post" action="/login"><input type="password" name="password"
-placeholder="كلمة سر لوحة التحكم" autofocus required><button type="submit">دخول</button></form>
-<p style="margin-top:20px">أو <a href="https://vercel.com/login" target="_blank">سجّل الدخول إلى Vercel</a>
-(Google / حساب جديد)</p>{error}</div></body></html>"""
+LOGIN_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>clayd — dashboard login</title>
+<style>:root{--bg:#080d1c;--line:#26345a;--text:#eef3ff;--muted:#9aa9cc;--blue:#6c9bff;--red:#ff7d88}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;background:radial-gradient(800px 500px at 15% 0,#1c2e63,transparent 62%),var(--bg);color:var(--text);display:grid;place-items:center;padding:24px}
+.box{background:#111a30;border:1px solid var(--line);border-radius:20px;padding:36px;width:min(400px,92vw);box-shadow:0 24px 70px #0009}
+h1{margin:0 0 6px;font-size:24px}p{color:var(--muted);font-size:14px;margin:0 0 22px;line-height:1.7}
+input{width:100%;box-sizing:border-box;padding:13px;border-radius:10px;border:1px solid var(--line);background:#0a1226;color:white;font-size:15px}
+button{width:100%;padding:13px;border:0;border-radius:10px;background:#5b8cff;color:white;font-weight:700;cursor:pointer;margin-top:12px}
+a{color:#8fb4ff;text-decoration:none}.err{color:var(--red);margin-top:12px;font-size:13px}</style></head>
+<body><div class="box"><h1>clayd</h1><p>Local dashboard — sign in with your setup password.</p>
+<form method="post" action="/login"><input type="password" name="password" placeholder="Dashboard password" autofocus required>
+<button type="submit">Sign in</button></form>{error}</div></body></html>"""
 
 
-def dashboard_html(cfg: dict, state: dict) -> str:
+def dashboard_html(cfg: dict) -> str:
+    state = load_state()
     rows = []
     for name, item in sorted(state.items()):
         status, ms = check_tunnel(item.get("url", ""))
         if status is None:
-            badge, color = "غير متصل", "#ff8b8b"
+            badge, color = "offline", "#ff8b8b"
         elif status in (502, 504):
-            badge, color = "النفق مغلق", "#ffc46b"
+            badge, color = "tunnel closed", "#ffc46b"
         else:
-            badge, color = f"يعمل ({status})", "#6ee7a8"
+            badge, color = f"online ({status})", "#6ee7a8"
         rows.append(
             "<tr><td><b>" + html.escape(name) + "</b><br><small>" + html.escape(item.get("started", "")) + "</small></td>"
             "<td><code>" + html.escape(item.get("target", "")) + "</code></td>"
-            "<td><a href='" + html.escape(item.get("url", "")) + "' target='_blank'>" +
-            html.escape(item.get("url", "")) + "</a></td>"
+            "<td><a href='" + html.escape(item.get("url", "")) + "' target='_blank'>" + html.escape(item.get("url", "")) + "</a></td>"
             "<td style='color:" + color + "'>" + badge + " · " + str(ms) + " ms</td>"
-            "<td><form method='post' action='/stop'><input type='hidden' name='name' value='" +
-            html.escape(name) + "'><button class='danger' type='submit'>إيقاف</button></form></td></tr>"
+            "<td><form method='post' action='/stop'><input type='hidden' name='name' value='" + html.escape(name) +
+            "'><button class='danger'>Stop</button></form></td></tr>"
         )
     if not rows:
-        rows.append("<tr><td colspan='5' class='empty'>لا توجد أنفاق شغّالة الآن — شغّل: clayd -i localhost:8080 -o -n clayd</td></tr>")
+        rows.append("<tr><td colspan='5' class='empty'>No active tunnels. Run: clayd -i localhost:8080 -o -n myapp</td></tr>")
 
-    keys = cfg.get("api_keys", [])
+    accounts = list_accounts()
     key_rows = []
-    for i, k in enumerate(keys):
+    for i, row in enumerate(accounts):
+        mark = " ★" if row["active"] else ""
         key_rows.append(
-            "<tr><td>" + html.escape(str(k.get("name", ""))) + "</td>"
-            "<td><code>" + html.escape(str(k.get("key", ""))) + "</code></td>"
-            "<td>" + html.escape(str(k.get("created", ""))) + "</td>"
-            "<td><form method='post' action='/keys/delete'><input type='hidden' name='index' value='" +
-            str(i) + "'><button class='danger' type='submit'>حذف</button></form></td></tr>"
+            "<tr><td>" + html.escape(row["name"]) + mark + "</td>"
+            "<td>" + html.escape(row["email"]) + "</td>"
+            "<td><code>" + html.escape(row["key"][:22]) + "…</code></td>"
+            "<td>" + html.escape(row["created"]) + "</td><td>"
+            "<form method='post' action='/keys/use'><input type='hidden' name='index' value='" + str(i) +
+            "'><button>Use</button></form>"
+            "<form method='post' action='/keys/delete'><input type='hidden' name='index' value='" + str(i) +
+            "'><button class='danger'>Delete</button></form></td></tr>"
         )
     if not key_rows:
-        key_rows.append("<tr><td colspan='4' class='empty'>لا توجد مفاتيح API بعد.</td></tr>")
+        key_rows.append("<tr><td colspan='5' class='empty'>No API keys yet. Create one from the clayd site or run `clayd signup`.</td></tr>")
 
-    return """<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+    return """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>clayd — dashboard</title>
-<style>body{font-family:system-ui,sans-serif;background:#0b1020;color:#eaf0ff;margin:0;padding:32px}
-h1{font-size:26px;margin:0 0 4px}.sub{color:#9fb0d9;margin:0 0 26px}
+<style>body{font-family:system-ui,sans-serif;background:#080d1c;color:#eaf0ff;margin:0;padding:32px}
+h1{font-size:26px;margin:0 0 4px}.sub{color:#9fb0d9;margin:0 0 26px;font-size:14px}
 .card{background:#141c35;border-radius:18px;padding:24px;margin-bottom:24px;box-shadow:0 16px 50px #0007}
-h2{font-size:18px;margin:0 0 16px}table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:right;padding:12px 10px;border-bottom:1px solid #26345a;vertical-align:top}
+h2{font-size:18px;margin:0 0 16px}table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #26345a;vertical-align:top}
 th{color:#9fb0d9;font-weight:600}a{color:#8fb4ff;word-break:break-all}code{color:#c8d6ff}
-button{background:#5b8cff;color:white;border:0;padding:9px 16px;border-radius:8px;cursor:pointer}
+button{background:#5b8cff;color:white;border:0;padding:8px 14px;border-radius:8px;cursor:pointer;margin-right:6px}
 button.danger{background:#633a4a}button:hover{filter:brightness(1.15)}
 input{padding:10px;border-radius:8px;border:1px solid #2b3a63;background:#0e1730;color:white}
-.empty{color:#9fb0d9;text-align:center;padding:20px}.logout{float:left;color:#9fb0d9}
+.empty{color:#9fb0d9;text-align:center;padding:20px}.logout{float:right;color:#9fb0d9}
 small{color:#7f90b8}</style></head><body>
-<h1>clayd dashboard</h1><p class="sub">حساب: __ACCOUNT__ · خادم: __SERVER__ · __TIME__</p>
-<a class="logout" href="/logout">خروج</a>
-<div class="card"><h2>النطاقات التي تعمل الآن</h2><table>
-<tr><th>الاسم</th><th>الهدف المحلي</th><th>الرابط العام</th><th>الحالة</th><th></th></tr>
-__ROWS__</table></div>
-<div class="card"><h2>مفاتيح API</h2><table>
-<tr><th>الاسم</th><th>المفتاح</th><th>تاريخ الإنشاء</th><th></th></tr>
-__KEYS__</table>
-<form method="post" action="/keys/create" style="margin-top:16px;display:flex;gap:10px">
-<input name="name" placeholder="اسم المفتاح (مثلاً myapp)" required>
-<button type="submit">إنشاء مفتاح</button></form></div>
-</body></html>""".replace("__ACCOUNT__", html.escape(str(cfg.get("account") or "-"))) \
-            .replace("__SERVER__", html.escape(str(cfg.get("server") or "-"))) \
+<h1>clayd dashboard</h1><p class="sub">Relay: __SERVER__ · __TIME__ · <a class="logout" href="/logout">Sign out</a></p>
+<div class="card"><h2>Active domains</h2><table>
+<tr><th>Name</th><th>Local target</th><th>Public URL</th><th>Status</th><th></th></tr>__ROWS__</table></div>
+<div class="card"><h2>API keys</h2><table>
+<tr><th>Name</th><th>Email</th><th>Key</th><th>Created</th><th></th></tr>__KEYS__</table>
+<form method="post" action="/account/create" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+<input name="name" placeholder="Name" required><input name="email" type="email" placeholder="you@example.com" required>
+<input name="password" type="password" placeholder="Password (min 8)" required>
+<button type="submit">Create key</button></form></div>
+</body></html>""".replace("__SERVER__", html.escape(str(cfg.get("server") or "-"))) \
             .replace("__TIME__", now()) \
             .replace("__ROWS__", "".join(rows)) \
             .replace("__KEYS__", "".join(key_rows))
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
-    server_version = "clayd-dashboard/1.0"
+    server_version = "clayd-dashboard/2.0"
 
     def log_message(self, fmt, *args):
         pass
 
-    def _send(self, status, body: str, content_type="text/html; charset=utf-8", cookie=None):
+    def _send(self, status, body: str, content_type="text/html; charset=utf-8",
+              cookie=None, location=None):
         raw = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -452,22 +596,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         if cookie:
             self.send_header("Set-Cookie", cookie)
+        if location:
+            self.send_header("Location", location)
         self.end_headers()
         self.wfile.write(raw)
 
-    def _redirect(self, path="/"):
-        self._send(302, "", "text/plain", cookie=None)
-        # send_response already wrote 302; add Location properly below is not possible,
-        # so use a small HTML redirect instead for broad compatibility.
-        self.wfile.write(("<meta http-equiv='refresh' content='0;url=" + path + "'>").encode())
+    def _redirect(self, path="/", cookie=None):
+        self._send(302, "", "text/plain", cookie=cookie, location=path)
 
     def _authed(self):
-        raw = self.headers.get("Cookie", "")
         try:
-            c = SimpleCookie()
-            c.load(raw)
-            value = c.get("clayd_session")
-            expected = hashlib.sha256((DASH_CTX["cfg"].get("dashboard_password") or "").encode()).hexdigest()
+            cookie = SimpleCookie()
+            cookie.load(self.headers.get("Cookie", ""))
+            value = cookie.get("clayd_session")
+            expected = hashlib.sha256(
+                (DASH_CTX["cfg"].get("dashboard_password") or "").encode()).hexdigest()
             return bool(value and value.value == expected)
         except Exception:
             return False
@@ -482,14 +625,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._send(200, LOGIN_PAGE.replace("{error}", ""))
             return
         if path == "/logout":
-            self._send(200, "", cookie="clayd_session=; Max-Age=0; Path=/")
-            self.wfile.write(b"<meta http-equiv='refresh' content='0;url=/login'>")
+            self._redirect("/login", cookie="clayd_session=; Max-Age=0; Path=/")
             return
         if not self._authed():
-            self._send(302, "", "text/plain", cookie=None)
-            self.wfile.write(b"<meta http-equiv='refresh' content='0;url=/login'>")
+            self._redirect("/login")
             return
-        self._send(200, dashboard_html(DASH_CTX["cfg"], load_state()))
+        self._send(200, dashboard_html(DASH_CTX["cfg"]))
 
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
@@ -497,20 +638,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
         cfg = load_config()
 
         if path == "/login":
-            password = form.get("password", [""])[0]
             expected = cfg.get("dashboard_password") or ""
-            if password != expected:
+            if form.get("password", [""])[0] != expected:
                 self._send(200, LOGIN_PAGE.replace(
-                    "{error}", "<div class='err'>كلمة سر غير صحيحة</div>"))
+                    "{error}", "<div class='err'>Incorrect password.</div>"))
                 return
             cookie = ("clayd_session=" +
                       hashlib.sha256(expected.encode()).hexdigest() + "; Path=/; SameSite=Lax")
-            self._send(200, "", cookie=cookie)
-            self.wfile.write(b"<meta http-equiv='refresh' content='0;url=/'>")
+            self._redirect("/", cookie=cookie)
             return
-
         if not self._authed():
-            self._send(403, "forbidden", "text/plain")
+            self._send(403, "Forbidden", "text/plain")
             return
 
         if path == "/stop":
@@ -519,7 +657,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             item = state.pop(name, None)
             if item:
                 pid = str(item.get("pid", ""))
-                if pid and pid.isdigit():
+                if pid.isdigit():
                     try:
                         subprocess.run(["taskkill", "/PID", pid, "/F"],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -529,122 +667,112 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         except Exception:
                             pass
                 save_state(state)
-                ok(f"تم إيقاف النفق: {name}")
-        elif path == "/keys/create":
-            name = form.get("name", [""])[0].strip() or "key-" + secrets.token_hex(2)
-            cfg.setdefault("api_keys", []).append({
-                "name": name,
-                "key": "clayd_" + secrets.token_urlsafe(24),
-                "created": now(),
-            })
-            save_config(cfg)
+                ok(f"Stopped tunnel: {name}")
+        elif path == "/keys/use":
+            use_account(int_or_none(form.get("index", ["-1"])[0]) or -1)
         elif path == "/keys/delete":
+            delete_account(int_or_none(form.get("index", ["-1"])[0]) or -1)
+        elif path == "/account/create":
+            name = form.get("name", [""])[0].strip() or "key-" + secrets.token_hex(2)
+            email = form.get("email", [""])[0].strip()
+            password = form.get("password", [""])[0]
             try:
-                idx = int(form.get("index", ["-1"])[0])
-                keys = cfg.get("api_keys", [])
-                if 0 <= idx < len(keys):
-                    keys.pop(idx)
-                    save_config(cfg)
-            except ValueError:
-                pass
-
-        self._send(200, "")
-        self.wfile.write(b"<meta http-equiv='refresh' content='0;url=/'>")
+                data = remote_signup(cfg, name, email, password)
+                save_account(data["account"]["name"], data["account"]["email"], data["key"])
+            except Exception as e:
+                fail(f"Dashboard signup failed: {e}")
+        self._redirect("/")
 
 
 def cmd_dashboard(args):
     cfg = load_config()
     if not cfg:
-        fail("شغّل clayd setup أولاً")
+        fail("Run `clayd setup` first.")
         return 1
     DASH_CTX["cfg"] = cfg
-    port = args.port
     try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), DashboardHandler)
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), DashboardHandler)
     except OSError as e:
-        fail(f"لا يمكن فتح المنفذ {port}: {e}")
+        fail(f"Cannot bind port {args.port}: {e}")
         return 1
-    url = f"http://127.0.0.1:{port}/login"
-    ok(f"لوحة التحكم: {url}")
-    info(f"كلمة سر الدخول: {cfg.get('dashboard_password')}")
-    try:
-        webbrowser.open(url)
-    except Exception:
-        pass
+    url = f"http://127.0.0.1:{args.port}/login"
+    ok(f"Dashboard: {url}")
+    info(f"Password: {cfg.get('dashboard_password')}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        print("\n[*] إغلاق لوحة التحكم", flush=True)
+        print("\n[*] Dashboard stopped", flush=True)
     finally:
         server.server_close()
     return 0
 
 
-# ---------------------------------------------------------------- status / keys
+# ---------------------------------------------------------------- status
 def cmd_status(args):
     cfg = load_config()
-    server = args.server or cfg.get("server", DEFAULT_SERVER)
+    server = server_base(cfg, args.server)
     health = check_relay(server)
     if health:
-        ok(f"Vercel relay يعمل — متصل الآن: {health.get('tunnels', '?')}")
+        ok(f"Relay online · auth={health.get('auth', 'api-key')} · tunnels={health.get('tunnels', '?')}")
     else:
-        fail(f"Vercel relay لا يستجيب: {server}")
-    state = load_state()
-    for name, item in state.items():
+        fail(f"Relay offline: {server}")
+    account = active_account()
+    if account:
+        try:
+            data = remote_verify(cfg, account["key"], server)
+            ok(f"API key valid for {data['account']['email']}")
+        except Exception as e:
+            fail(f"API key invalid: {e}")
+    else:
+        fail("No API key saved.")
+    for name, item in load_state().items():
         status, ms = check_tunnel(item.get("url", ""))
         print(f"   {name}: {status or 'offline'} · {ms} ms · {item.get('url')}")
     return 0 if health else 1
 
 
-def cmd_keys(args):
-    cfg = load_config()
-    keys = cfg.setdefault("api_keys", [])
-    if args.key_action == "list" or not args.key_action:
-        if not keys:
-            info("لا توجد مفاتيح.")
-        for i, k in enumerate(keys):
-            print(f"   [{i}] {k.get('name')} — {k.get('key')} — {k.get('created')}")
-    elif args.key_action == "create":
-        name = args.key_name or "key-" + secrets.token_hex(2)
-        key = "clayd_" + secrets.token_urlsafe(24)
-        keys.append({"name": name, "key": key, "created": now()})
-        save_config(cfg)
-        ok(f"{name}: {key}")
-    elif args.key_action == "delete":
-        try:
-            idx = int(args.key_name)
-            removed = keys.pop(idx)
-            save_config(cfg)
-            ok(f"تم حذف: {removed.get('name')}")
-        except (ValueError, IndexError):
-            fail("فهرس غير صالح — استخدم clayd keys list")
-    return 0
-
-
-# ---------------------------------------------------------------- main
+# ---------------------------------------------------------------- parser
 def build_parser():
-    p = argparse.ArgumentParser(prog="clayd", description="clayd — public https tunnel for your local site")
-    p.add_argument("-i", "--input", help="target local address, e.g. localhost:8080")
-    p.add_argument("-o", "--output", action="store_true", help="expose it publicly")
-    p.add_argument("-n", "--name", help="tunnel/domain name, e.g. clayd")
+    p = argparse.ArgumentParser(prog="clayd", description="clayd — public HTTPS tunnel for your local site")
+    p.add_argument("-i", "--input", help="local target, e.g. localhost:8080")
+    p.add_argument("-o", "--output", action="store_true", help="expose the target publicly")
+    p.add_argument("-n", "--name", help="tunnel name, e.g. myapp")
     p.add_argument("--server", help="relay base URL")
-    p.add_argument("--token", help="tunnel secret (AUTH_TOKEN)")
+    p.add_argument("--api-key", help="API key (otherwise the active local key is used)")
     sub = p.add_subparsers(dest="command")
 
-    sub.add_parser("setup", help="connect your Vercel account (API token)")
-    dash = sub.add_parser("dashboard", help="open local dashboard")
+    setup = sub.add_parser("setup", help="configure the relay and import an API key")
+    setup.add_argument("--server")
+    signup = sub.add_parser("signup", help="create an account and API key")
+    signup.add_argument("--name")
+    signup.add_argument("--email")
+    signup.add_argument("--password")
+    signup.add_argument("--server")
+    login = sub.add_parser("login", help="recover a key with email and password")
+    login.add_argument("--email")
+    login.add_argument("--password")
+    login.add_argument("--server")
+    sub.add_parser("whoami", help="verify the active API key")
+    dash = sub.add_parser("dashboard", help="open the local dashboard")
     dash.add_argument("--port", type=int, default=7777)
-    sub.add_parser("status", help="check relay + tunnels")
-    keys = sub.add_parser("keys", help="manage API keys")
-    keys.add_argument("key_action", nargs="?", choices=["list", "create", "delete"])
+    sub.add_parser("status", help="check relay, key and tunnels")
+    keys = sub.add_parser("keys", help="manage local API keys")
+    keys.add_argument("key_action", nargs="?", choices=["list", "create", "use", "delete"])
     keys.add_argument("key_name", nargs="?")
+    keys.add_argument("--server")
     return p
 
 
 def main():
     args = build_parser().parse_args()
     if args.command == "setup":
-        return cmd_setup()
+        return cmd_setup(args)
+    if args.command == "signup":
+        return cmd_signup(args)
+    if args.command == "login":
+        return cmd_login(args)
+    if args.command == "whoami":
+        return cmd_whoami(args)
     if args.command == "dashboard":
         return cmd_dashboard(args)
     if args.command == "status":
@@ -653,7 +781,7 @@ def main():
         return cmd_keys(args)
     if args.input or args.output:
         if not args.input:
-            fail("استخدم -i لتحديد العنوان المحلي، مثال: clayd -i localhost:8080 -o")
+            fail("Use -i for the local target, e.g. clayd -i localhost:8080 -o")
             return 1
         return cmd_expose(args)
     build_parser().print_help()

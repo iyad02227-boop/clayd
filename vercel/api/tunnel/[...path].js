@@ -1,6 +1,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
+import { verifyApiKey, isMasterToken } from '../../lib/auth.js';
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -101,15 +102,27 @@ const wss = new WebSocketServer({
 
 wss.on('connection', (ws, request, info) => {
   const { name, host, scheme } = info;
-  const existing = tunnels.get(name);
-  if (existing && existing.readyState === WebSocket.OPEN) existing.close(1000, 'replaced');
-  tunnels.set(name, ws);
+  let authorized = false;
+  const authTimer = setTimeout(() => {
+    if (!authorized) ws.close(1008, 'unauthorized');
+  }, 10_000);
 
-  send(ws, {
-    type: 'registered',
-    subdomain: name,
-    url: `${scheme}://${host}/api/tunnel/${name}/`
-  });
+  function authorize(account) {
+    if (authorized) return;
+    authorized = true;
+    clearTimeout(authTimer);
+    const existing = tunnels.get(name);
+    if (existing && existing.readyState === WebSocket.OPEN && existing !== ws) {
+      existing.close(1000, 'replaced');
+    }
+    tunnels.set(name, ws);
+    send(ws, {
+      type: 'registered',
+      subdomain: name,
+      url: `${scheme}://${host}/api/tunnel/${name}/`,
+      account: account.name || 'clayd-user'
+    });
+  }
 
   ws.on('message', (data) => {
     let message;
@@ -118,6 +131,25 @@ wss.on('connection', (ws, request, info) => {
     } catch {
       return;
     }
+
+    if (!authorized) {
+      if (message.type !== 'register') return;
+      const result = verifyApiKey(message.api_key);
+      if (result.ok) {
+        authorize(result.account);
+        return;
+      }
+      // Legacy master secret is accepted only for local/self-hosted relays.
+      if (isMasterToken(message.token)) {
+        authorize({ name: 'legacy-master', email: '' });
+        return;
+      }
+      clearTimeout(authTimer);
+      send(ws, { type: 'error', message: 'unauthorized' });
+      setTimeout(() => ws.close(1008, 'unauthorized'), 25);
+      return;
+    }
+
     if (message.type === 'response') {
       const entry = pending.get(message.id);
       if (entry) {
@@ -129,6 +161,7 @@ wss.on('connection', (ws, request, info) => {
   });
 
   ws.on('close', () => {
+    clearTimeout(authTimer);
     if (tunnels.get(name) === ws) tunnels.delete(name);
     rejectPendingFor(ws, 'tunnel-disconnected');
   });
@@ -218,7 +251,12 @@ const server = http.createServer((req, res) => {
   const parts = url.pathname.split('/').filter(Boolean);
 
   if (parts[0] === 'api' && parts[1] === 'tunnel' && parts[2] === 'health') {
-    json(res, 200, { ok: true, service: 'clayd-vercel-relay', tunnels: tunnels.size });
+    json(res, 200, {
+      ok: true,
+      service: 'clayd-vercel-relay',
+      auth: 'api-key',
+      tunnels: tunnels.size
+    });
     return;
   }
 
@@ -248,14 +286,8 @@ server.on('upgrade', (req, socket, head) => {
     return;
   }
 
-  const expected = process.env.AUTH_TOKEN || '';
-  const token = url.searchParams.get('token') || '';
-  if (!expected || token !== expected) {
-    socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
-    socket.destroy();
-    return;
-  }
-
+  // Authentication happens in the first WebSocket frame, so the API key
+  // never appears in a URL, a proxy log or a browser history entry.
   const name = (url.searchParams.get('subdomain') || '').toLowerCase();
   if (!SUBDOMAIN_RE.test(name) || RESERVED.has(name)) {
     socket.write('HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');

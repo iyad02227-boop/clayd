@@ -1,0 +1,2 @@
+# clayd CLI uses only the Python standard library.
+# The Node engine dependencies are installed in client/ (ws).

@@ -16,7 +16,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (!arg.startsWith('--')) continue;
     const key = arg.slice(2);
-    if (key === 'insecure' || key === 'insecure-server') out[key] = true;
+    if (key === 'insecure' || key === 'insecure-server' || key === 'allow-insecure-server') out[key] = true;
     else out[key] = argv[++i];
   }
   return out;
@@ -24,23 +24,33 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 const SERVER = args.server || process.env.TUNNEL_SERVER || `ws://127.0.0.1:8080${CONTROL_PATH}`;
-const TOKEN = args.token || process.env.AUTH_TOKEN || '';
+const API_KEY = args['api-key'] || args.token || process.env.CLAYD_API_KEY || process.env.AUTH_TOKEN || '';
 const SUBDOMAIN = String(args.subdomain || process.env.SUBDOMAIN || '').toLowerCase();
 const TARGET = args.target || process.env.TARGET || 'http://127.0.0.1:3000';
 
-if (!TOKEN || !SUBDOMAIN) {
+if (!API_KEY || !SUBDOMAIN) {
   console.error(`Usage:
-  node client/index.js --server wss://tunnel.example.com/_tunnel/control \\
-    --token <AUTH_TOKEN> --subdomain myapp --target http://127.0.0.1:3000
+  node client/index.js --server wss://relay.example.com/api/tunnel/control \\
+    --api-key <CLAYD_API_KEY> --subdomain myapp --target http://127.0.0.1:3000
 
 Options:
-  --server         WebSocket control URL on the VPS
-  --token          shared secret from the server
-  --subdomain      public subdomain to claim
-  --target         local URL to expose
-  --insecure       ignore TLS errors of the local target
-  --insecure-server ignore TLS errors of the tunnel server
-Environment equivalents: TUNNEL_SERVER, AUTH_TOKEN, SUBDOMAIN, TARGET`);
+  --server              WebSocket control URL of the relay
+  --api-key             signed API key from /signup (required)
+  --token               legacy shared secret (self-hosted relays only)
+  --subdomain           public name to claim
+  --target              local URL to expose
+  --insecure            ignore TLS errors of the local target
+  --insecure-server     allow ws:// for a non-local relay
+  --allow-insecure-server  alias of --insecure-server
+Environment equivalents: TUNNEL_SERVER, CLAYD_API_KEY, SUBDOMAIN, TARGET`);
+  process.exit(1);
+}
+
+const serverUrl = new URL(SERVER);
+const isLocalServer = ['localhost', '127.0.0.1', '::1'].includes(serverUrl.hostname);
+if (serverUrl.protocol === 'ws:' && !isLocalServer &&
+    !(args['insecure-server'] || args['allow-insecure-server'])) {
+  console.error('Refusing an unencrypted ws:// relay. Use wss:// or --allow-insecure-server.');
   process.exit(1);
 }
 
@@ -52,10 +62,12 @@ try {
   process.exit(1);
 }
 
-function controlUrl(server, subdomain, token) {
+function controlUrl(server, subdomain) {
   const url = new URL(server);
   url.searchParams.set('subdomain', subdomain);
-  url.searchParams.set('token', token);
+  // Self-hosted relays still read the shared secret from the upgrade URL.
+  // The public Vercel relay ignores this and authenticates the first frame.
+  if (isLocalServer) url.searchParams.set('token', API_KEY);
   return url.toString();
 }
 
@@ -173,13 +185,14 @@ function connect() {
   const options = {};
   if (args['insecure-server']) options.rejectUnauthorized = false;
 
-  const endpoint = controlUrl(SERVER, SUBDOMAIN, TOKEN);
+  const endpoint = controlUrl(SERVER, SUBDOMAIN);
   ws = new WebSocket(endpoint, options);
 
   ws.on('open', () => {
     log(`connected to ${new URL(SERVER).origin}`);
-    // يعمل مع الخادم المحلي (رسالة register) ومع Cloudflare Worker (بارامترات الرابط).
-    send({ type: 'register', token: TOKEN, subdomain: SUBDOMAIN });
+    // Public relay: signed api_key in the first frame (never in the URL).
+    // Self-hosted relay: legacy token field still works.
+    send({ type: 'register', api_key: API_KEY, token: API_KEY, subdomain: SUBDOMAIN });
   });
 
   ws.on('message', (data) => {
