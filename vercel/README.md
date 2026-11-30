@@ -40,6 +40,21 @@ https://clayd-relay-xxx.vercel.app/api/tunnel/clayd/hi
 
 الاسم `clayd` تختاره أنت عبر `--subdomain`. شغّل عملاء آخرين بأسماء مختلفة للحصول على روابط مستقلة.
 
+### الأسهل: أداة clayd بالبايثون
+
+من المجلد الأساسي `cloud-tunnel`:
+
+```powershell
+python clayd.py setup
+python test.py
+python clayd.py -i localhost:8080 -o -n clayd
+python clayd.py dashboard
+```
+
+`setup` يسأل عن حسابك وتوكين Vercel ويحفظ الإعداد، و`dashboard` يفتح صفحة دخول جميلة لعرض الأنفاق وإيقافها وإدارة مفاتيح API. الصفحة الرئيسية على Vercel (`index.html`) شرح دخول Google/creation حساب.
+
+> المسارات متعددة القطع (`/api/tunnel/<name>/...`) تعمل عبر rewrites في `vercel.json` لأن Vercel في المشاريع غير Next.js يدعم مقطعاً ديناميكياً واحداً فقط.
+
 ## حدود مهمة على Vercel
 
 - اتصال WebSocket يُغلق بعد **300 ثانية** (حد الخطة المجانية)؛ العميل يعيد الاتصال تلقائياً، وقد تفشل الطلبات في ثواني الانقطاع.
