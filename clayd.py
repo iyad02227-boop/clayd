@@ -44,7 +44,7 @@ STATE_FILE = CONFIG_DIR / "tunnels.json"
 CLIENT_JS = ROOT / "client" / "index.js"
 DEFAULT_SERVER = "https://clayd-rust.vercel.app"
 NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
-RESERVED = {"control", "health", "admin", "api", "signup", "login", "download"}
+RESERVED = {"control", "health", "admin", "api", "app", "signup", "login", "download", "list", "stop"}
 DASH_CTX: dict = {}
 
 
@@ -482,6 +482,8 @@ def cmd_expose(args):
     }
     save_state(state)
     ok(f"Public URL: {url}")
+    dashboard_link = server_base(cfg) + "/app?add=" + urllib.parse.quote(name)
+    info(f"Dashboard: {dashboard_link}")
     info("Press Ctrl+C to stop, or use `clayd dashboard`.")
 
     try:
@@ -699,6 +701,11 @@ def cmd_dashboard(args):
         return 1
     if not getattr(args, "local", False):
         url = server_base(cfg) + "/app"
+        state = load_state()
+        if state:
+            latest = sorted(state.values(), key=lambda item: item.get("started", ""), reverse=True)[0]
+            if latest.get("name"):
+                url += "?add=" + urllib.parse.quote(latest["name"])
         ok(f"Web dashboard: {url}")
         info("Sign in on the site with your account to manage tunnels and API keys.")
         try:

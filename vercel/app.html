@@ -36,6 +36,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .empty{padding:44px 20px;text-align:center;color:var(--muted);font-size:13px}.empty b{display:block;color:var(--ink);font-size:14px;margin-bottom:6px}
 .field{display:flex;gap:8px;align-items:center;margin-top:12px}.field input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:4px;padding:0 12px;font-size:13px;background:#fff;color:var(--ink)}.field code{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:10px 12px;font-size:12px;flex:1;overflow:auto;white-space:nowrap}
 .create{padding:20px;display:grid;gap:8px}.create label{font-size:12px;font-weight:500}.create input{height:38px;width:100%;border:1px solid var(--line);border-radius:4px;padding:0 12px;font-size:13px;background:#fff;color:var(--ink)}.create input:focus{border-color:var(--ink)}.create .btn{justify-self:start;margin-top:4px}
+code{font-family:ui-monospace,Consolas,monospace;background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:1px 5px;font-size:11px}
 .note{color:var(--muted);font-size:12px;line-height:1.8;margin:14px 0 0}.note b{color:var(--ink)}
 .toast{position:fixed;right:24px;bottom:24px;background:var(--ink);color:#fff;border-radius:4px;padding:11px 16px;font-size:12px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:100}.toast.show{opacity:1;transform:none}
 @media(max-width:900px){.app{grid-template-columns:1fr}aside{display:none}.cards{grid-template-columns:repeat(2,1fr)}.content{padding:20px}}
@@ -63,22 +64,23 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <section class="view active" id="view-overview">
 <div class="vhead"><div><div class="sec">01 / Overview</div><h1>Your tunnels at a glance</h1></div><div class="actions"><button class="btn" data-go="settings">Open settings</button><button class="btn primary" data-go="keys">Manage API keys</button></div></div>
 <div class="cards">
-<div class="stat"><span>Active tunnels</span><b class="mono" id="m-tunnels">—</b><small>Live WebSocket links</small></div>
+<div class="stat"><span>Active tunnels</span><b class="mono" id="m-tunnels">—</b><small>Tracked and online</small></div>
 <div class="stat"><span>Total requests</span><b class="mono" id="m-requests">—</b><small>Forwarded this session</small></div>
 <div class="stat"><span>Relay status</span><b class="mono" id="m-relay">—</b><small id="m-relay-note">Checking…</small></div>
 <div class="stat"><span>Authentication</span><b class="mono">HMAC</b><small id="m-account">Verified key</small></div>
 </div>
-<div class="panel"><h2>Quick start <button class="btn" id="copy-quick">Copy command</button></h2><div style="padding:20px"><div class="field"><code id="quick">clayd -i localhost:8080 -o -n myapp</code></div><p class="note">Start the CLI on your machine, then the tunnel appears in the <b>Tunnels</b> view automatically.</p></div></div>
+<div class="panel"><h2>Quick start <button class="btn" id="copy-quick">Copy command</button></h2><div style="padding:20px"><div class="field"><code id="quick">clayd -i localhost:8080 -o -n myapp</code></div><p class="note">Start the CLI on your machine, click the dashboard link it prints, then the tunnel appears in the <b>Tunnels</b> view.</p></div></div>
 </section>
 <section class="view" id="view-tunnels">
 <div class="vhead"><div><div class="sec">02 / Tunnels</div><h1>Active domains</h1></div><div class="actions"><button class="btn" id="refresh">Refresh</button></div></div>
-<div class="panel"><h2>Live connections <span class="badge solid" id="t-count">0</span></h2><table><thead><tr><th>Name</th><th>Public URL</th><th>Requests</th><th>Started</th><th></th></tr></thead><tbody id="t-body"></tbody></table><div class="empty" id="t-empty" style="display:none"><b>No active tunnels</b>Run <span class="mono">clayd -i localhost:8080 -o -n myapp</span> on your machine.</div></div>
+<div class="panel"><h2>Track a tunnel</h2><div class="field"><input id="new-tunnel" class="mono" placeholder="myapp" maxlength="63"><button class="btn primary" id="add-tunnel">Add</button></div><p class="note">Use the name from <code>clayd -n myapp</code>. The CLI also prints a one-click link for this page.</p></div>
+<div class="panel"><h2>Connections <span class="badge solid" id="t-count">0 / 0</span></h2><table><thead><tr><th>Name</th><th>Public URL</th><th>Requests</th><th>Status</th><th>Started</th><th></th></tr></thead><tbody id="t-body"></tbody></table><div class="empty" id="t-empty" style="display:none"><b>No tunnels tracked</b>Run <span class="mono">clayd -i localhost:8080 -o -n myapp</span> then add the name above.</div></div>
 </section>
 <section class="view" id="view-traffic">
 <div class="vhead"><div><div class="sec">03 / Traffic</div><h1>Request overview</h1></div><div class="actions"><button class="btn" id="refresh2">Refresh</button></div></div>
 <div class="cards"><div class="stat"><span>Requests forwarded</span><b class="mono" id="tr-total">0</b><small>Current session</small></div><div class="stat"><span>Tunnels online</span><b class="mono" id="tr-live">0</b><small>Connected clients</small></div></div>
 <div class="panel"><h2>By tunnel</h2><table><thead><tr><th>Name</th><th>Requests</th><th>Status</th></tr></thead><tbody id="tr-body"></tbody></table></div>
-<p class="note">The free relay keeps live counters in memory; full HTTP logs are not persisted. For detailed logs, watch the local <span class="mono">clayd</span> terminal.</p>
+<p class="note">Counters come from the running CLI client. For detailed logs, watch the local <span class="mono">clayd</span> terminal.</p>
 </section>
 <section class="view" id="view-keys">
 <div class="vhead"><div><div class="sec">04 / API keys</div><h1>Credentials</h1></div><div class="actions"><button class="btn primary" id="toggle-create">Create key</button></div></div>
@@ -110,12 +112,20 @@ var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){r
 var toast=document.getElementById('toast');
 function say(t){toast.textContent=t;toast.classList.add('show');setTimeout(function(){toast.classList.remove('show')},1400)}
 function copy(v,t){try{navigator.clipboard.writeText(v);say(t||'Copied')}catch(e){say('Select and copy')}}
+var TUNNELS=[];
+function readTunnels(){try{var v=JSON.parse(localStorage.getItem('clayd_tunnels')||'[]');return Array.isArray(v)?v.filter(function(n){return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(n)}):[]}catch(e){return []}}
+function saveTunnels(){localStorage.setItem('clayd_tunnels',JSON.stringify(TUNNELS))}
+function addTunnel(name){name=String(name||'').trim().toLowerCase();if(!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(name)){say('Use letters, numbers and dashes only');return}if(TUNNELS.indexOf(name)<0){TUNNELS.push(name);saveTunnels();say('Tunnel added')}else say('Tunnel already tracked');document.getElementById('new-tunnel').value='';load()}
+TUNNELS=readTunnels();
+document.getElementById('add-tunnel').addEventListener('click',function(){addTunnel(document.getElementById('new-tunnel').value)});
+document.getElementById('new-tunnel').addEventListener('keydown',function(e){if(e.key==='Enter')addTunnel(this.value)});
+var addParam=new URLSearchParams(location.search).get('add');if(addParam){history.replaceState({},'',location.pathname);addTunnel(addParam)}
 function loaderDone(){var l=document.getElementById('loader');if(!l)return;l.classList.add('done');setTimeout(function(){l.remove()},500)}
 function show(view){document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('active',v.id==='view-'+view)});document.querySelectorAll('.nav button').forEach(function(b){b.classList.toggle('active',b.dataset.view===view)});document.getElementById('crumb').textContent=view.charAt(0).toUpperCase()+view.slice(1)}
 document.querySelectorAll('.nav button').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.view)})});
 document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.go)})});
 document.getElementById('signout').addEventListener('click',signout);document.getElementById('signout2').addEventListener('click',signout);
-function signout(){localStorage.removeItem('clayd_key');localStorage.removeItem('clayd_account');localStorage.removeItem('clayd_keys');location.replace('/login')}
+function signout(){localStorage.removeItem('clayd_key');localStorage.removeItem('clayd_account');localStorage.removeItem('clayd_keys');localStorage.removeItem('clayd_tunnels');location.replace('/login')}
 function masked(k){return k.slice(0,12)+'••••••••'+k.slice(-6)}
 function renderKeys(){
  var rows='';
@@ -148,24 +158,43 @@ document.getElementById('copy-quick').addEventListener('click',function(){copy('
 document.querySelectorAll('.copytext').forEach(function(b){b.addEventListener('click',function(){copy(b.dataset.copy)})});
 document.getElementById('refresh').addEventListener('click',load);document.getElementById('refresh2').addEventListener('click',load);
 function render(tunnels){
- var total=0;var rows='',tr='';
- tunnels.forEach(function(t){total+=Number(t.requests||0);var url=esc(t.url);
- rows+='<tr><td class="mono"><b>'+esc(t.name)+'</b></td><td class="mono"><a href="'+url+'" target="_blank">'+url+'</a></td><td class="mono">'+esc(t.requests)+'</td><td class="mono">'+esc(String(t.started).slice(11,19))+'</td><td><button class="btn stop" data-name="'+esc(t.name)+'">Stop</button></td></tr>';
- tr+='<tr><td class="mono">'+esc(t.name)+'</td><td class="mono">'+esc(t.requests)+'</td><td><span class="badge solid">online</span></td></tr>';
+ var online=tunnels.filter(function(t){return t.online}).length,total=0,rows='',tr='';
+ tunnels.forEach(function(t){
+  total+=Number(t.requests||0);
+  var url=location.origin+'/api/tunnel/'+encodeURIComponent(t.name)+'/';
+  var status=t.online?'<span class="badge solid">online</span>':'<span class="badge">offline</span>';
+  var started=t.started?String(t.started).slice(11,19):'—';
+  rows+='<tr><td class="mono"><b>'+esc(t.name)+'</b></td><td class="mono"><a href="'+url+'" target="_blank">'+url+'</a></td><td class="mono">'+esc(t.requests)+'</td><td>'+status+'</td><td class="mono">'+esc(started)+'</td><td>'+(t.online?'<button class="btn stop" data-name="'+esc(t.name)+'">Stop</button>':'')+'</td></tr>';
+  tr+='<tr><td class="mono">'+esc(t.name)+'</td><td class="mono">'+esc(t.requests)+'</td><td>'+status+'</td></tr>';
  });
- document.getElementById('t-body').innerHTML=rows;document.getElementById('tr-body').innerHTML=tr||'<tr><td colspan="3" class="empty">No traffic yet.</td></tr>';
+ document.getElementById('t-body').innerHTML=rows||'<tr><td colspan="6" class="empty">No tunnels tracked.</td></tr>';
+ document.getElementById('tr-body').innerHTML=tr||'<tr><td colspan="3" class="empty">No traffic yet.</td></tr>';
  document.getElementById('t-empty').style.display=tunnels.length?'none':'block';
- document.getElementById('t-count').textContent=tunnels.length;
- document.getElementById('m-tunnels').textContent=tunnels.length;document.getElementById('m-requests').textContent=total;
- document.getElementById('tr-total').textContent=total;document.getElementById('tr-live').textContent=tunnels.length;
- document.querySelectorAll('.stop').forEach(function(b){b.addEventListener('click',async function(){var r=await fetch('/api/tunnel/stop?name='+encodeURIComponent(b.dataset.name),{headers:H});if(r.ok){say('Tunnel stopped');load()}})});
+ document.getElementById('t-count').textContent=online+' / '+tunnels.length;
+ document.getElementById('m-tunnels').textContent=online;document.getElementById('m-requests').textContent=total;
+ document.getElementById('tr-total').textContent=total;document.getElementById('tr-live').textContent=online;
+ document.querySelectorAll('.stop').forEach(function(b){b.addEventListener('click',function(){stopTunnel(b.dataset.name)})});
+}
+async function stopTunnel(name){
+ try{
+  var r=await fetch(location.origin+'/api/tunnel/'+encodeURIComponent(name)+'/__clayd/stop',{headers:H});var d=await r.json();
+  if(r.ok&&d.ok){say('Stop signal sent');setTimeout(load,800)}else say(d.error||'Could not stop tunnel')
+ }catch(e){say('Network error')}
 }
 async function load(){
  try{
- var me=await fetch('/api/auth/me',{headers:H});var d=await me.json();if(!me.ok){signout();return}
- document.getElementById('who').textContent=d.account.email;document.getElementById('avatar').textContent=(d.account.name||'C').charAt(0).toUpperCase();document.getElementById('m-account').textContent=d.account.name;
- var h=await fetch('/api/tunnel/health');var hd=await h.json();document.getElementById('m-relay').textContent=hd.ok?'online':'offline';document.getElementById('m-relay-note').textContent=hd.ok?(hd.tunnels+' total tunnels'):'relay unavailable';document.getElementById('side-relay').textContent=location.host;
- var r=await fetch('/api/tunnel/list',{headers:H});var rd=await r.json();render(rd.ok?rd.tunnels:[]);renderKeys();
+  var me=await fetch('/api/auth/me',{headers:H});var d=await me.json();if(!me.ok){signout();return}
+  document.getElementById('who').textContent=d.account.email;document.getElementById('avatar').textContent=(d.account.name||'C').charAt(0).toUpperCase();document.getElementById('m-account').textContent=d.account.name;
+  var h=await fetch('/api/tunnel/health');var hd=await h.json();document.getElementById('m-relay').textContent=hd.ok?'online':'offline';document.getElementById('m-relay-note').textContent=hd.ok?(hd.tunnels+' on relay'):'relay unavailable';document.getElementById('side-relay').textContent=location.host;
+  var results=await Promise.all(TUNNELS.map(async function(name){
+   var out={name:name,online:false,requests:0,started:null};
+   try{
+    var r=await fetch(location.origin+'/api/tunnel/'+encodeURIComponent(name)+'/__clayd/ping',{headers:H});
+    if(r.ok){var p=await r.json();out.online=Boolean(p.ok);out.requests=Number(p.requests||0);out.started=p.started}
+   }catch(e){}
+   return out;
+  }));
+  render(results);renderKeys();
  }catch(e){document.getElementById('m-relay').textContent='offline'}
 }
 load().then(loaderDone);

@@ -75,6 +75,8 @@ let ws = null;
 let retryDelay = 1000;
 let stop = false;
 let publicUrl = '';
+let requests = 0;
+const startedAt = Date.now();
 
 function log(message) {
   console.log(`[tunnel] ${message}`);
@@ -101,7 +103,42 @@ function sendError(id, statusCode, message) {
   });
 }
 
+function sendJson(id, statusCode, body) {
+  send({
+    type: 'response',
+    id,
+    statusCode,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    body: encodeBody(Buffer.from(JSON.stringify(body)))
+  });
+}
+
+function handleControlRequest(message, pathname) {
+  if (pathname === '/__clayd/ping' || pathname === '/__clayd/info') {
+    sendJson(message.id, 200, {
+      ok: true,
+      name: SUBDOMAIN,
+      target: TARGET,
+      publicUrl,
+      requests,
+      started: new Date(startedAt).toISOString()
+    });
+    return;
+  }
+  if (pathname === '/__clayd/stop') {
+    sendJson(message.id, 200, { ok: true, stopped: SUBDOMAIN });
+    setTimeout(() => {
+      log('stopped by dashboard');
+      stop = true;
+      ws.close();
+    }, 50);
+    return;
+  }
+  sendError(message.id, 404, 'unknown clayd control path');
+}
+
 function forwardRequest(message) {
+  requests += 1;
   const body = decodeBody(message.body);
   const transport = target.protocol === 'https:' ? https : http;
   const options = {
@@ -174,7 +211,9 @@ function handleMessage(message) {
       break;
     case 'request':
       try {
-        forwardRequest(message);
+        const pathname = String(message.url || '').split('?')[0];
+        if (pathname.startsWith('/__clayd/')) handleControlRequest(message, pathname);
+        else forwardRequest(message);
       } catch (err) {
         sendError(message.id, 500, `client error: ${err.message}`);
       }

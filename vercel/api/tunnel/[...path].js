@@ -210,10 +210,26 @@ async function handlePublicRequest(req, res, url, parts) {
     if (key === '__path' || key.startsWith('...')) search.delete(key);
   }
   const internalPath = url.searchParams.get('__path');
+  const pathname = internalPath !== null
+    ? (internalPath.startsWith('/') ? internalPath : '/' + internalPath)
+    : '/' + parts.slice(3).join('/');
+
+  // Hosted dashboard control calls travel through the tunnel itself so they
+  // reach the same relay instance that holds the WebSocket connection.
+  if (pathname.startsWith('/__clayd/')) {
+    const auth = verifyApiKey(keyFromRequest(req));
+    if (!auth.ok) {
+      json(res, 401, { ok: false, error: 'Missing or invalid API key.' });
+      return;
+    }
+    if (entry.account.email && auth.account.email !== entry.account.email) {
+      json(res, 403, { ok: false, error: 'This tunnel belongs to another account.' });
+      return;
+    }
+  }
+
   const query = search.toString();
-  const path = internalPath !== null
-    ? `${internalPath.startsWith('/') ? internalPath : '/' + internalPath}${query ? '?' + query : ''}`
-    : `/${parts.slice(3).join('/')}${query ? '?' + query : ''}`;
+  const path = `${pathname}${query ? '?' + query : ''}`;
   const id = crypto.randomUUID();
 
   const result = await new Promise((resolve, reject) => {
