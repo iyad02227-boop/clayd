@@ -25,6 +25,15 @@ button{height:40px;width:100%;border:0;border-radius:4px;background:var(--ink);c
 .alt{text-align:center;color:var(--muted);font-size:13px;margin-top:20px}.alt a{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:760px){.shell{grid-template-columns:1fr}.left{display:none}.right{padding:32px 24px}}
 </style>
+<style>
+html[data-theme=dark]{filter:invert(1);color-scheme:dark}
+#clayd-tools{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;gap:8px;align-items:center}
+#clayd-tools button{height:34px;padding:0 12px;border:1px solid #e5e5e5;border-radius:4px;background:#fff;color:#000;font:12px "Segoe UI",system-ui,Arial,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+#clayd-tools button:hover{border-color:#000}
+#clayd-tools .dot{width:12px;height:12px;border:1px solid #000;border-radius:50%;background:linear-gradient(90deg,#000 50%,#fff 50%)}
+#clayd-tools [hidden]{display:none!important}
+.toast{bottom:70px!important}
+</style>
 </head>
 <body>
 <div id="loader"><div class="loadmark">
@@ -57,6 +66,24 @@ button{height:40px;width:100%;border:0;border-radius:4px;background:var(--ink);c
  document.getElementById('kf').addEventListener('submit',async function(e){e.preventDefault();var ke=document.getElementById('kerr');ke.textContent='';var key=document.getElementById('key').value.trim();if(!key){ke.textContent='Paste your key first.';return}
  try{var r=await fetch('/api/auth/me',{headers:{Authorization:'Bearer '+key}});var d=await r.json();if(!r.ok){ke.textContent=d.error||'Invalid key.';return}finish(key)}catch(x){ke.textContent='Network error.'}});
  var saved=localStorage.getItem('clayd_key');if(saved){document.getElementById('key').value=saved;out.textContent='Key found in this browser.'}
+})();
+</script>
+<script>
+(function(){
+ var root=document.documentElement,meta=document.querySelector('meta[name="theme-color"]');
+ var mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
+ function isDark(){var s=localStorage.getItem('clayd_theme');return s?s==='dark':!!(mq&&mq.matches)}
+ function apply(){var d=isDark();root.setAttribute('data-theme',d?'dark':'light');if(meta)meta.setAttribute('content',d?'#000':'#fff');var b=document.getElementById('clayd-theme');if(b){b.querySelector('.label').textContent=d?'Dark':'Light';b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title='Follows your system until you change it'}}
+ var bar=document.createElement('div');bar.id='clayd-tools';
+ var theme=document.createElement('button');theme.id='clayd-theme';theme.type='button';theme.innerHTML='<span class="dot"></span><span class="label">Light</span>';bar.appendChild(theme);
+ var logout=document.createElement('button');logout.id='clayd-logout';logout.type='button';logout.textContent='Sign out';bar.appendChild(logout);
+ document.body.appendChild(bar);
+ theme.addEventListener('click',function(){localStorage.setItem('clayd_theme',isDark()?'light':'dark');apply()});
+ function refresh(){logout.hidden=!localStorage.getItem('clayd_key')}
+ logout.addEventListener('click',function(){['clayd_key','clayd_account','clayd_keys','clayd_tunnels'].forEach(function(k){localStorage.removeItem(k)});location.href='/login'});
+ refresh();window.addEventListener('storage',refresh);
+ if(mq){if(mq.addEventListener)mq.addEventListener('change',function(){if(!localStorage.getItem('clayd_theme'))apply()});else if(mq.addListener)mq.addListener(function(){if(!localStorage.getItem('clayd_theme'))apply()})}
+ apply();
 })();
 </script>
 </body>
