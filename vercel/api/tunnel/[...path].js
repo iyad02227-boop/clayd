@@ -301,6 +301,7 @@ const server = http.createServer((req, res) => {
       return;
     }
     try {
+      send(entry.ws, { type: 'stop' });
       entry.ws.close(1000, 'stopped-by-api');
     } catch {}
     tunnels.delete(name);
