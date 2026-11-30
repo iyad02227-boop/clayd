@@ -2,90 +2,69 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080d1c"><title>Create account — clayd</title>
+<meta name="theme-color" content="#ffffff"><title>Create account — Clayd</title>
 <style>
-:root{--bg:#080d1c;--panel:#111a30;--line:#26345a;--text:#eef3ff;--muted:#9aa9cc;--blue:#6c9bff;--green:#5ce0a0;--red:#ff7d88}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);background:radial-gradient(800px 500px at 8% 0%,#1c2e63 0,transparent 62%),radial-gradient(720px 460px at 95% 10%,#182a52 0,transparent 60%),var(--bg);display:grid;place-items:center;padding:28px}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.13;background-image:linear-gradient(#2b3a63 1px,transparent 1px),linear-gradient(90deg,#2b3a63 1px,transparent 1px);background-size:52px 52px;mask-image:linear-gradient(#000,transparent 80%)}
-.shell{position:relative;width:min(940px,100%);display:grid;grid-template-columns:.95fr 1.05fr;background:#0d152bcc;border:1px solid var(--line);border-radius:24px;overflow:hidden;box-shadow:0 34px 100px #0008;backdrop-filter:blur(10px)}
-.brandSide{padding:42px;border-right:1px solid var(--line);background:linear-gradient(160deg,#162244,#0b1327);display:flex;flex-direction:column;justify-content:space-between;min-height:560px}
-.brand{display:flex;align-items:center;gap:11px;font-weight:750;font-size:19px;letter-spacing:-.4px}
-.mark{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#6c9bff,#8b6cff);display:grid;place-items:center;box-shadow:0 10px 28px #5b8cff44}
-.brandSide h2{font-size:31px;line-height:1.2;letter-spacing:-1.2px;margin:44px 0 12px}
-.brandSide p{color:var(--muted);line-height:1.8;font-size:14px;margin:0}
-.points{margin-top:32px;display:grid;gap:13px}.point{display:flex;gap:11px;align-items:flex-start;color:#c6d5f7;font-size:13.5px}.point b{color:var(--green)}
-.formSide{padding:42px 46px;display:flex;flex-direction:column;justify-content:center}
-h1{margin:0 0 6px;font-size:27px;letter-spacing:-.9px}.sub{color:var(--muted);margin:0 0 27px;font-size:14px}
-label{display:block;font-size:12.5px;font-weight:650;color:#c4d2f4;margin:0 0 7px}input{width:100%;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:#0a1226;color:var(--text);font:inherit;font-size:14px;outline:none;transition:.16s;margin-bottom:15px}
-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #6c9bff22}button{width:100%;padding:13px;border:0;border-radius:11px;background:linear-gradient(135deg,#5b8cff,#7a6cff);color:white;font:inherit;font-weight:700;font-size:14px;cursor:pointer;transition:.16s}
-button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 12px 28px #5b8cff44}button:disabled{opacity:.55;cursor:wait}
-.alt{text-align:center;color:var(--muted);font-size:13px;margin-top:20px}.alt a{color:var(--blue);font-weight:650}.alt a:hover{text-decoration:underline}
-.err{color:var(--red);font-size:13px;min-height:18px;margin:-5px 0 10px}
-.key{display:none;margin-top:20px;padding:18px;border:1px solid #2c5d4c;border-radius:13px;background:#0d211d}
-.key.show{display:block}.key h3{margin:0 0 6px;font-size:14px;color:var(--green)}.key p{margin:0 0 10px;color:#a9c6bc;font-size:12.5px;line-height:1.6}
-.row{display:flex;gap:8px}.row input{margin:0;font-family:ui-monospace,Consolas,monospace;font-size:12px}.row button{width:auto;padding:12px 16px;background:#1b2a4d;border:1px solid var(--line)}
-.next{display:none;margin-top:14px;text-align:center;font-size:13px;color:#bcd0ff}.next.show{display:block}.next a{color:var(--blue);font-weight:700}
-@media(max-width:760px){.shell{grid-template-columns:1fr}.brandSide{display:none}.formSide{padding:32px 24px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;transform:none!important}}
+:root{--line:#e5e5e5;--surface:#f5f5f5;--ink:#000;--muted:#737373}
+*{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#fff;color:var(--ink);font-family:"Geist","Segoe UI",system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:grid;place-items:center;padding:28px}
+.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+#loader{position:fixed;inset:0;background:#fff;display:grid;place-items:center;z-index:99;transition:opacity .45s}#loader.done{opacity:0;pointer-events:none}
+.loadmark{text-align:center}.loadmark svg{width:96px;height:40px}.loadmark path{stroke-dasharray:220;stroke-dashoffset:220;animation:draw .75s forwards}.loadmark circle{opacity:0;animation:fade .25s .6s forwards}.loadmark strong{display:block;margin-top:20px;font-size:44px;letter-spacing:-.045em;opacity:0;transform:translateY(10px);animation:rise .55s .5s forwards}.loadmark small{display:block;margin-top:10px;color:var(--muted);font-size:11px;letter-spacing:.18em;text-transform:uppercase;opacity:0;animation:fade .4s .85s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:1}}@keyframes rise{to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#loader *{animation:none!important;opacity:1;stroke-dashoffset:0}}
+.shell{width:min(940px,100%);display:grid;grid-template-columns:.9fr 1.1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.06)}
+.left{border-right:1px solid var(--line);background:var(--surface);padding:40px;display:flex;flex-direction:column;justify-content:space-between;min-height:560px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:19px;letter-spacing:-.03em}.brand svg{width:72px;height:30px}
+.left h2{font-size:30px;line-height:1.2;letter-spacing:-.03em;margin:48px 0 14px;font-weight:600}.left p{color:var(--muted);font-size:14px;line-height:1.8;margin:0}
+.points{margin-top:28px;display:grid;gap:12px}.point{font-size:13px;color:#171717;display:flex;gap:10px}.point b{font-family:monospace}
+.left a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.right{padding:40px 44px;display:flex;flex-direction:column;justify-content:center}
+h1{margin:0 0 6px;font-size:27px;letter-spacing:-.03em;font-weight:600}.sub{color:var(--muted);font-size:14px;margin:0 0 26px}
+label{display:block;font-size:12px;font-weight:500;margin-bottom:7px}input{width:100%;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);outline:none;margin-bottom:14px;font-size:14px}input:focus{border-color:var(--ink)}
+button{height:40px;width:100%;border:0;border-radius:4px;background:var(--ink);color:#fff;font-weight:600;font-size:14px;cursor:pointer}button:hover:not(:disabled){background:#171717}button:disabled{opacity:.5;cursor:wait}
+.err{color:var(--ink);font-size:12px;min-height:17px;margin:-4px 0 8px}.alt{text-align:center;color:var(--muted);font-size:13px;margin-top:20px}.alt a{color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.key{display:none;margin-top:20px;border:1px solid var(--line);border-radius:4px;padding:18px}.key.show{display:block}.key h3{margin:0 0 6px;font-size:14px}.key p{margin:0 0 12px;color:var(--muted);font-size:12px;line-height:1.6}.row{display:flex;gap:8px}.row input{margin:0;font-size:11px}.row button{width:auto;padding:0 16px;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.next{display:none;margin-top:14px;font-size:13px}.next.show{display:block}.next a{text-decoration:underline}
+@media(max-width:760px){.shell{grid-template-columns:1fr}.left{display:none}.right{padding:32px 24px}}
 </style>
 </head>
 <body>
+<div id="loader"><div class="loadmark">
+<svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg>
+<strong>Clayd</strong><small>Creating account</small></div></div>
 <main class="shell">
-  <aside class="brandSide">
-    <div class="brand"><span class="mark">c</span> clayd</div>
-    <div>
-      <h2>Publish localhost.<br>Keep control.</h2>
-      <p>One free account, one API key, unlimited tunnels. Your site stays on your machine — clayd only forwards requests.</p>
-      <div class="points">
-        <div class="point"><b>✓</b><span>No VPS, no paid domain, no credit card.</span></div>
-        <div class="point"><b>✓</b><span>HMAC-signed key required for every connection.</span></div>
-        <div class="point"><b>✓</b><span>Works with the Python CLI and Node engine.</span></div>
-      </div>
-    </div>
-    <p style="font-size:12px">Already registered? <a href="/login" style="color:var(--blue)">Sign in</a></p>
-  </aside>
-
-  <section class="formSide">
-    <h1>Create your account</h1>
-    <p class="sub">It takes a few seconds. Your API key is generated here and shown once.</p>
-    <form id="f" novalidate>
-      <label for="name">Display name</label>
-      <input id="name" name="name" placeholder="e.g. iyad" autocomplete="name" required>
-      <label for="email">Email address</label>
-      <input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required>
-      <label for="password">Password</label>
-      <input id="password" name="password" type="password" placeholder="At least 8 characters" autocomplete="new-password" required>
-      <div class="err" id="err" role="alert"></div>
-      <button id="submit" type="submit">Create account &amp; generate key</button>
-    </form>
-    <div class="key" id="keyBox">
-      <h3>✓ Account ready — save your API key</h3>
-      <p>This key authenticates <code>clayd</code>. Store it safely; the site does not show it again.</p>
-      <div class="row"><input id="key" readonly><button id="copy" type="button">Copy</button></div>
-      <div class="next show">Next: <a href="/download">download / set up clayd →</a></div>
-    </div>
-    <p class="alt">Already have an account? <a href="/login">Sign in</a></p>
-  </section>
+<aside class="left">
+<div class="brand"><svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg> Clayd</div>
+<div><h2>Publish localhost.<br>Keep control.</h2><p>One account, one signed API key, unlimited tunnels. Your server stays on your machine.</p>
+<div class="points"><div class="point"><b>01</b><span>No VPS, no paid domain, no credit card.</span></div><div class="point"><b>02</b><span>HMAC-signed key required for every connection.</span></div><div class="point"><b>03</b><span>Account dashboard with live tunnel control.</span></div></div></div>
+<p>Already registered? <a href="/login">Sign in</a></p>
+</aside>
+<section class="right">
+<h1>Create your account</h1><p class="sub">Your API key is generated here and shown once.</p>
+<form id="f" novalidate>
+<label for="name">Display name</label><input id="name" autocomplete="name" placeholder="e.g. iyad" required>
+<label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required>
+<div class="err" id="err" role="alert"></div><button id="submit" type="submit">Create account &amp; generate key</button>
+</form>
+<div class="key" id="keyBox"><h3>Account ready — save your API key</h3><p>This key authenticates the CLI and the dashboard. It is not shown again.</p>
+<div class="row"><input id="key" class="mono" readonly><button id="copy" type="button">Copy</button></div>
+<div class="next show">Next: <a href="/app">open your dashboard</a></div></div>
+<p class="alt">Already have an account? <a href="/login">Sign in</a></p>
+</section>
 </main>
 <script>
-const f=document.getElementById('f'), err=document.getElementById('err'), btn=document.getElementById('submit');
-f.addEventListener('submit',async function(e){
-  e.preventDefault(); err.textContent=''; btn.disabled=true; btn.textContent='Creating…';
-  try{
-    const r=await fetch('/api/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('name').value,email:document.getElementById('email').value,password:document.getElementById('password').value})});
-    const d=await r.json();
-    if(!r.ok||!d.ok){err.textContent=d.error||'Could not create account.';return}
-    const key=document.getElementById('key'); key.value=d.key;
-    localStorage.setItem('clayd_key',d.key);
-    localStorage.setItem('clayd_account',JSON.stringify(d.account));
-    document.getElementById('keyBox').classList.add('show');
-    f.style.display='none';
-  }catch(x){err.textContent='Network error. Please retry.'}finally{btn.disabled=false;btn.textContent='Create account & generate key'}
-});
-document.getElementById('copy').addEventListener('click',async function(){
-  const k=document.getElementById('key');
-  try{await navigator.clipboard.writeText(k.value);this.textContent='Copied'}catch{k.select();this.textContent='Press Ctrl+C'}
-});
+(function(){
+ var l=document.getElementById('loader');function done(){l.classList.add('done');setTimeout(function(){l.remove()},500)}
+ if(document.readyState==='complete')setTimeout(done,550);else window.addEventListener('load',function(){setTimeout(done,550)});
+ var f=document.getElementById('f'),err=document.getElementById('err'),btn=document.getElementById('submit');
+ f.addEventListener('submit',async function(e){e.preventDefault();err.textContent='';btn.disabled=true;btn.textContent='Creating…';
+ try{var r=await fetch('/api/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('name').value,email:document.getElementById('email').value,password:document.getElementById('password').value})});var d=await r.json();
+ if(!r.ok||!d.ok){err.textContent=d.error||'Could not create account.';return}
+ localStorage.setItem('clayd_key',d.key);localStorage.setItem('clayd_account',JSON.stringify(d.account));
+ document.getElementById('key').value=d.key;document.getElementById('keyBox').classList.add('show');f.style.display='none';
+ }catch(x){err.textContent='Network error. Please retry.'}finally{btn.disabled=false;btn.textContent='Create account & generate key'}});
+ document.getElementById('copy').addEventListener('click',async function(){var k=document.getElementById('key');try{await navigator.clipboard.writeText(k.value);this.textContent='Copied'}catch{k.select();this.textContent='Press Ctrl+C'}});
+})();
 </script>
 </body>
 </html>

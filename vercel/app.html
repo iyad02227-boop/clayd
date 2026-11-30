@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff"><title>Dashboard — Clayd</title>
+<style>
+:root{--line:#e5e5e5;--surface:#f5f5f5;--ink:#000;--muted:#737373;--soft:#171717}
+*{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#fff;color:var(--ink);font-family:"Geist","Segoe UI",system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+#loader{position:fixed;inset:0;background:#fff;display:grid;place-items:center;z-index:99;transition:opacity .45s}#loader.done{opacity:0;pointer-events:none}
+.loadmark{text-align:center}.loadmark svg{width:96px;height:40px}.loadmark path{stroke-dasharray:220;stroke-dashoffset:220;animation:draw .75s forwards}.loadmark circle{opacity:0;animation:fade .25s .6s forwards}.loadmark strong{display:block;margin-top:20px;font-size:44px;letter-spacing:-.045em;opacity:0;transform:translateY(10px);animation:rise .55s .5s forwards}.loadmark small{display:block;margin-top:10px;color:var(--muted);font-size:11px;letter-spacing:.18em;text-transform:uppercase;opacity:0;animation:fade .4s .85s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:1}}@keyframes rise{to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#loader *{animation:none!important;opacity:1;stroke-dashoffset:0}}
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{border-right:1px solid var(--line);padding:20px 16px;display:flex;flex-direction:column;gap:28px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:650;font-size:19px;letter-spacing:-.03em;padding:0 8px}.brand svg{width:68px;height:28px}
+.nav{display:grid;gap:3px}.nav button{height:38px;border:0;border-radius:4px;background:transparent;text-align:left;padding:0 12px;font-size:13px;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:10px}.nav button:hover{background:var(--surface);color:var(--ink)}.nav button.active{background:var(--ink);color:#fff}
+.nav b{font-family:monospace;font-size:11px;width:18px;opacity:.7}
+.side-foot{margin-top:auto;border-top:1px solid var(--line);padding-top:16px;font-size:11px;color:var(--muted);line-height:1.7}
+main{min-width:0}
+.topbar{height:64px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 28px}
+.crumb{font-size:13px;color:var(--muted)}.crumb b{color:var(--ink);font-weight:600}.who{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted)}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:600}
+.link{border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;color:var(--ink);font-size:12px;cursor:pointer;padding:0}
+.content{padding:28px;max-width:1180px}
+.view{display:none}.view.active{display:block}
+.vhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.sec{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}h1{font-size:28px;letter-spacing:-.03em;margin:6px 0 0;font-weight:600}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.btn:hover{border-color:var(--ink)}.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}.btn.primary:hover{background:var(--soft)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.stat{border:1px solid var(--line);border-radius:8px;padding:20px;background:#fff}.stat:hover{border-color:var(--ink)}.stat span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}.stat b{display:block;margin-top:12px;font-size:26px;letter-spacing:-.03em;font-weight:600}.stat small{display:block;margin-top:6px;color:var(--muted);font-size:11px}
+.panel{border:1px solid var(--line);border-radius:8px;background:#fff;margin-top:18px;overflow:hidden}
+.panel h2{font-size:15px;margin:0;padding:16px 20px;border-bottom:1px solid var(--line);font-weight:600;display:flex;justify-content:space-between;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:13px 20px;border-bottom:1px solid var(--line)}th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500}tr:last-child td{border-bottom:0}
+.badge{display:inline-block;border:1px solid var(--line);border-radius:3px;padding:3px 8px;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}.badge.solid{background:var(--ink);color:#fff;border-color:var(--ink)}
+.empty{padding:44px 20px;text-align:center;color:var(--muted);font-size:13px}.empty b{display:block;color:var(--ink);font-size:14px;margin-bottom:6px}
+.field{display:flex;gap:8px;align-items:center;margin-top:12px}.field input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:4px;padding:0 12px;font-size:13px;background:#fff;color:var(--ink)}.field code{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:10px 12px;font-size:12px;flex:1;overflow:auto;white-space:nowrap}
+.create{padding:20px;display:grid;gap:8px}.create label{font-size:12px;font-weight:500}.create input{height:38px;width:100%;border:1px solid var(--line);border-radius:4px;padding:0 12px;font-size:13px;background:#fff;color:var(--ink)}.create input:focus{border-color:var(--ink)}.create .btn{justify-self:start;margin-top:4px}
+.note{color:var(--muted);font-size:12px;line-height:1.8;margin:14px 0 0}.note b{color:var(--ink)}
+.toast{position:fixed;right:24px;bottom:24px;background:var(--ink);color:#fff;border-radius:4px;padding:11px 16px;font-size:12px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:100}.toast.show{opacity:1;transform:none}
+@media(max-width:900px){.app{grid-template-columns:1fr}aside{display:none}.cards{grid-template-columns:repeat(2,1fr)}.content{padding:20px}}
+</style>
+</head>
+<body>
+<div id="loader"><div class="loadmark">
+<svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg>
+<strong>Clayd</strong><small>Opening dashboard</small></div></div>
+<div class="app">
+<aside>
+<div class="brand"><svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg> Clayd</div>
+<nav class="nav">
+<button data-view="overview" class="active"><b>01</b> Overview</button>
+<button data-view="tunnels"><b>02</b> Tunnels</button>
+<button data-view="traffic"><b>03</b> Traffic</button>
+<button data-view="keys"><b>04</b> API keys</button>
+<button data-view="settings"><b>05</b> Settings</button>
+</nav>
+<div class="side-foot">Clayd v1.0<br>Monochrome by design.<br><span class="mono" id="side-relay">relay —</span></div>
+</aside>
+<main>
+<div class="topbar"><div class="crumb">Dashboard / <b id="crumb">Overview</b></div><div class="who"><span class="avatar" id="avatar">C</span><span id="who">—</span><button class="link" id="signout">Sign out</button></div></div>
+<div class="content">
+<section class="view active" id="view-overview">
+<div class="vhead"><div><div class="sec">01 / Overview</div><h1>Your tunnels at a glance</h1></div><div class="actions"><button class="btn" data-go="settings">Open settings</button><button class="btn primary" data-go="keys">Manage API keys</button></div></div>
+<div class="cards">
+<div class="stat"><span>Active tunnels</span><b class="mono" id="m-tunnels">—</b><small>Live WebSocket links</small></div>
+<div class="stat"><span>Total requests</span><b class="mono" id="m-requests">—</b><small>Forwarded this session</small></div>
+<div class="stat"><span>Relay status</span><b class="mono" id="m-relay">—</b><small id="m-relay-note">Checking…</small></div>
+<div class="stat"><span>Authentication</span><b class="mono">HMAC</b><small id="m-account">Verified key</small></div>
+</div>
+<div class="panel"><h2>Quick start <button class="btn" id="copy-quick">Copy command</button></h2><div style="padding:20px"><div class="field"><code id="quick">clayd -i localhost:8080 -o -n myapp</code></div><p class="note">Start the CLI on your machine, then the tunnel appears in the <b>Tunnels</b> view automatically.</p></div></div>
+</section>
+<section class="view" id="view-tunnels">
+<div class="vhead"><div><div class="sec">02 / Tunnels</div><h1>Active domains</h1></div><div class="actions"><button class="btn" id="refresh">Refresh</button></div></div>
+<div class="panel"><h2>Live connections <span class="badge solid" id="t-count">0</span></h2><table><thead><tr><th>Name</th><th>Public URL</th><th>Requests</th><th>Started</th><th></th></tr></thead><tbody id="t-body"></tbody></table><div class="empty" id="t-empty" style="display:none"><b>No active tunnels</b>Run <span class="mono">clayd -i localhost:8080 -o -n myapp</span> on your machine.</div></div>
+</section>
+<section class="view" id="view-traffic">
+<div class="vhead"><div><div class="sec">03 / Traffic</div><h1>Request overview</h1></div><div class="actions"><button class="btn" id="refresh2">Refresh</button></div></div>
+<div class="cards"><div class="stat"><span>Requests forwarded</span><b class="mono" id="tr-total">0</b><small>Current session</small></div><div class="stat"><span>Tunnels online</span><b class="mono" id="tr-live">0</b><small>Connected clients</small></div></div>
+<div class="panel"><h2>By tunnel</h2><table><thead><tr><th>Name</th><th>Requests</th><th>Status</th></tr></thead><tbody id="tr-body"></tbody></table></div>
+<p class="note">The free relay keeps live counters in memory; full HTTP logs are not persisted. For detailed logs, watch the local <span class="mono">clayd</span> terminal.</p>
+</section>
+<section class="view" id="view-keys">
+<div class="vhead"><div><div class="sec">04 / API keys</div><h1>Credentials</h1></div><div class="actions"><button class="btn primary" id="toggle-create">Create key</button></div></div>
+<div class="panel" id="create-panel" style="display:none"><h2>New signed key</h2><div class="create"><label for="new-label">Label</label><input id="new-label" class="mono" placeholder="e.g. laptop / production" maxlength="48"><label for="new-password">Password</label><input id="new-password" type="password" placeholder="Your account password" autocomplete="current-password"><button class="btn primary" id="create-key">Create signed key</button><p class="note">Your password is not stored. The relay signs a new key after verifying it.</p></div></div>
+<div class="panel"><h2>Saved keys <span class="badge solid" id="k-count">0</span></h2><table><thead><tr><th>Label</th><th>Key</th><th>Created</th><th>Status</th><th></th></tr></thead><tbody id="k-body"></tbody></table><div class="empty" id="k-empty" style="display:none"><b>No saved keys</b>Create a key or sign in again.</div></div>
+<p class="note">Keys are stateless and signed with HMAC. Removing one deletes it from <b>this browser</b>; a copied key stays valid until the relay secret changes. Use <b>clayd setup</b> to store a key on your machine.</p>
+</section>
+<section class="view" id="view-settings">
+<div class="vhead"><div><div class="sec">05 / Settings</div><h1>Relay &amp; CLI</h1></div></div>
+<div class="panel"><h2>Relay endpoint</h2><div style="padding:20px"><div class="field"><input id="relay-url" class="mono" readonly></div><p class="note">Set the same URL with <b>clayd setup</b> on your computer.</p></div></div>
+<div class="panel"><h2>CLI commands</h2><div style="padding:20px"><div class="field"><code class="mono">clayd setup</code><button class="btn copytext" data-copy="clayd setup">Copy</button></div><div class="field"><code class="mono">python test.py</code><button class="btn copytext" data-copy="python test.py">Copy</button></div><div class="field"><code class="mono">clayd -i localhost:8080 -o -n myapp</code><button class="btn copytext" data-copy="clayd -i localhost:8080 -o -n myapp">Copy</button></div><div class="field"><code class="mono">clayd status</code><button class="btn copytext" data-copy="clayd status">Copy</button></div></div></div>
+<div class="panel"><h2>Session</h2><div style="padding:20px"><div class="actions"><button class="btn" id="signout2">Sign out of this browser</button></div></div></div>
+</section>
+</div>
+</main>
+</div>
+<div class="toast" id="toast">Copied</div>
+<script>
+(function(){
+var KEY=localStorage.getItem('clayd_key');
+if(!KEY){location.replace('/login');return}
+var VAULT=[];
+function readVault(){try{var v=JSON.parse(localStorage.getItem('clayd_keys')||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+function saveVault(){localStorage.setItem('clayd_keys',JSON.stringify(VAULT))}
+VAULT=readVault();
+if(!VAULT.some(function(k){return k.key===KEY})){VAULT.unshift({label:'Primary key',key:KEY,created:Date.now()});saveVault()}
+var H={Authorization:'Bearer '+KEY};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var toast=document.getElementById('toast');
+function say(t){toast.textContent=t;toast.classList.add('show');setTimeout(function(){toast.classList.remove('show')},1400)}
+function copy(v,t){try{navigator.clipboard.writeText(v);say(t||'Copied')}catch(e){say('Select and copy')}}
+function loaderDone(){var l=document.getElementById('loader');if(!l)return;l.classList.add('done');setTimeout(function(){l.remove()},500)}
+function show(view){document.querySelectorAll('.view').forEach(function(v){v.classList.toggle('active',v.id==='view-'+view)});document.querySelectorAll('.nav button').forEach(function(b){b.classList.toggle('active',b.dataset.view===view)});document.getElementById('crumb').textContent=view.charAt(0).toUpperCase()+view.slice(1)}
+document.querySelectorAll('.nav button').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.view)})});
+document.querySelectorAll('[data-go]').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.go)})});
+document.getElementById('signout').addEventListener('click',signout);document.getElementById('signout2').addEventListener('click',signout);
+function signout(){localStorage.removeItem('clayd_key');localStorage.removeItem('clayd_account');localStorage.removeItem('clayd_keys');location.replace('/login')}
+function masked(k){return k.slice(0,12)+'••••••••'+k.slice(-6)}
+function renderKeys(){
+ var rows='';
+ VAULT.forEach(function(k,i){
+  var d=new Date(k.created||Date.now());if(isNaN(d.getTime()))d=new Date();
+  var active=k.key===KEY;
+  rows+='<tr><td class="mono">'+esc(k.label||'Key')+'</td><td class="mono"><span data-key="'+i+'">'+esc(masked(k.key))+'</span></td><td class="mono">'+esc(d.toISOString().slice(0,10))+'</td><td>'+(active?'<span class="badge solid">active</span>':'<span class="badge">saved</span>')+'</td><td><div class="actions"><button class="btn reveal-key" data-i="'+i+'">Reveal</button><button class="btn copy-key" data-i="'+i+'">Copy</button>'+(active?'':'<button class="btn use-key" data-i="'+i+'">Use</button>')+'<button class="btn delete-key" data-i="'+i+'">Delete</button></div></td></tr>';
+ });
+ document.getElementById('k-body').innerHTML=rows;
+ document.getElementById('k-empty').style.display=VAULT.length?'none':'block';
+ document.getElementById('k-count').textContent=VAULT.length;
+ document.querySelectorAll('.reveal-key').forEach(function(b){b.addEventListener('click',function(){var i=Number(b.dataset.i),s=document.querySelector('[data-key="'+i+'"]');var full=s.textContent===VAULT[i].key;s.textContent=full?masked(VAULT[i].key):VAULT[i].key;b.textContent=full?'Reveal':'Hide'})});
+ document.querySelectorAll('.copy-key').forEach(function(b){b.addEventListener('click',function(){copy(VAULT[Number(b.dataset.i)].key,'Key copied')})});
+ document.querySelectorAll('.use-key').forEach(function(b){b.addEventListener('click',function(){KEY=VAULT[Number(b.dataset.i)].key;H.Authorization='Bearer '+KEY;localStorage.setItem('clayd_key',KEY);say('Key activated');renderKeys();load()})});
+ document.querySelectorAll('.delete-key').forEach(function(b){b.addEventListener('click',function(){if(!confirm('Remove this key from this browser?'))return;VAULT.splice(Number(b.dataset.i),1);saveVault();if(!VAULT.length){signout();return}if(VAULT[0].key!==KEY){KEY=VAULT[0].key;H.Authorization='Bearer '+KEY;localStorage.setItem('clayd_key',KEY)}renderKeys();load();say('Key removed')})});
+}
+document.getElementById('toggle-create').addEventListener('click',function(){var p=document.getElementById('create-panel');p.style.display=p.style.display==='none'?'block':'none';if(p.style.display==='block')document.getElementById('new-label').focus()});
+document.getElementById('create-key').addEventListener('click',async function(){
+ var btn=this,label=document.getElementById('new-label').value.trim(),pw=document.getElementById('new-password').value;
+ if(!pw){say('Enter your password');return}
+ btn.disabled=true;btn.textContent='Creating…';
+ try{
+  var r=await fetch('/api/auth/key',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+KEY},body:JSON.stringify({label:label,password:pw})});
+  var d=await r.json();if(!r.ok||!d.ok){say(d.error||'Could not create key');return}
+  VAULT.unshift({label:d.label||label||'Key',key:d.key,created:Date.now()});saveVault();document.getElementById('new-password').value='';document.getElementById('new-label').value='';document.getElementById('create-panel').style.display='none';renderKeys();say('Key created');
+ }catch(e){say('Network error')}finally{btn.disabled=false;btn.textContent='Create signed key'}
+});
+document.getElementById('relay-url').value=location.origin;
+document.getElementById('copy-quick').addEventListener('click',function(){copy('clayd -i localhost:8080 -o -n myapp')});
+document.querySelectorAll('.copytext').forEach(function(b){b.addEventListener('click',function(){copy(b.dataset.copy)})});
+document.getElementById('refresh').addEventListener('click',load);document.getElementById('refresh2').addEventListener('click',load);
+function render(tunnels){
+ var total=0;var rows='',tr='';
+ tunnels.forEach(function(t){total+=Number(t.requests||0);var url=esc(t.url);
+ rows+='<tr><td class="mono"><b>'+esc(t.name)+'</b></td><td class="mono"><a href="'+url+'" target="_blank">'+url+'</a></td><td class="mono">'+esc(t.requests)+'</td><td class="mono">'+esc(String(t.started).slice(11,19))+'</td><td><button class="btn stop" data-name="'+esc(t.name)+'">Stop</button></td></tr>';
+ tr+='<tr><td class="mono">'+esc(t.name)+'</td><td class="mono">'+esc(t.requests)+'</td><td><span class="badge solid">online</span></td></tr>';
+ });
+ document.getElementById('t-body').innerHTML=rows;document.getElementById('tr-body').innerHTML=tr||'<tr><td colspan="3" class="empty">No traffic yet.</td></tr>';
+ document.getElementById('t-empty').style.display=tunnels.length?'none':'block';
+ document.getElementById('t-count').textContent=tunnels.length;
+ document.getElementById('m-tunnels').textContent=tunnels.length;document.getElementById('m-requests').textContent=total;
+ document.getElementById('tr-total').textContent=total;document.getElementById('tr-live').textContent=tunnels.length;
+ document.querySelectorAll('.stop').forEach(function(b){b.addEventListener('click',async function(){var r=await fetch('/api/tunnel/stop?name='+encodeURIComponent(b.dataset.name),{headers:H});if(r.ok){say('Tunnel stopped');load()}})});
+}
+async function load(){
+ try{
+ var me=await fetch('/api/auth/me',{headers:H});var d=await me.json();if(!me.ok){signout();return}
+ document.getElementById('who').textContent=d.account.email;document.getElementById('avatar').textContent=(d.account.name||'C').charAt(0).toUpperCase();document.getElementById('m-account').textContent=d.account.name;
+ var h=await fetch('/api/tunnel/health');var hd=await h.json();document.getElementById('m-relay').textContent=hd.ok?'online':'offline';document.getElementById('m-relay-note').textContent=hd.ok?(hd.tunnels+' total tunnels'):'relay unavailable';document.getElementById('side-relay').textContent=location.host;
+ var r=await fetch('/api/tunnel/list',{headers:H});var rd=await r.json();render(rd.ok?rd.tunnels:[]);renderKeys();
+ }catch(e){document.getElementById('m-relay').textContent='offline'}
+}
+load().then(loaderDone);
+})();
+</script>
+</body>
+</html>

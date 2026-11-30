@@ -133,11 +133,10 @@ def list_accounts() -> list[dict]:
 
 
 def active_account() -> dict | None:
-    rows = list_accounts()
-    for row in rows:
+    for row in list_accounts():
         if row["active"]:
             return row
-    return rows[-1] if rows else None
+    return None
 
 
 def use_account(index: int) -> bool:
@@ -347,6 +346,13 @@ def cmd_whoami(args):
     return 0
 
 
+def cmd_logout(args):
+    with db() as conn:
+        conn.execute("UPDATE accounts SET active = 0")
+    ok("Logged out. Run `clayd login` or `clayd signup` to use a key again.")
+    return 0
+
+
 def cmd_keys(args):
     cfg = load_config()
     rows = list_accounts()
@@ -425,10 +431,12 @@ def cmd_expose(args):
         return 1
 
     ws = control_url(server)
-    cmd = ["node", str(CLIENT_JS), "--server", ws, "--api-key", api_key,
+    cmd = ["node", str(CLIENT_JS), "--server", ws,
            "--subdomain", name, "--target", target]
+    env = os.environ.copy()
+    env["CLAYD_API_KEY"] = api_key  # keep the secret out of the process command line
     info("Starting Node tunnel engine...")
-    proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.PIPE,
+    proc = subprocess.Popen(cmd, cwd=str(ROOT), env=env, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, bufsize=1)
     lines: queue.Queue = queue.Queue()
 
@@ -689,6 +697,16 @@ def cmd_dashboard(args):
     if not cfg:
         fail("Run `clayd setup` first.")
         return 1
+    if not getattr(args, "local", False):
+        url = server_base(cfg) + "/app"
+        ok(f"Web dashboard: {url}")
+        info("Sign in on the site with your account to manage tunnels and API keys.")
+        try:
+            import webbrowser
+            webbrowser.open(url)
+        except Exception:
+            pass
+        return 0
     DASH_CTX["cfg"] = cfg
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), DashboardHandler)
@@ -753,8 +771,10 @@ def build_parser():
     login.add_argument("--password")
     login.add_argument("--server")
     sub.add_parser("whoami", help="verify the active API key")
-    dash = sub.add_parser("dashboard", help="open the local dashboard")
+    sub.add_parser("logout", help="deactivate the local API key")
+    dash = sub.add_parser("dashboard", help="open the web dashboard")
     dash.add_argument("--port", type=int, default=7777)
+    dash.add_argument("--local", action="store_true", help="run the legacy local dashboard")
     sub.add_parser("status", help="check relay, key and tunnels")
     keys = sub.add_parser("keys", help="manage local API keys")
     keys.add_argument("key_action", nargs="?", choices=["list", "create", "use", "delete"])
@@ -773,6 +793,8 @@ def main():
         return cmd_login(args)
     if args.command == "whoami":
         return cmd_whoami(args)
+    if args.command == "logout":
+        return cmd_logout(args)
     if args.command == "dashboard":
         return cmd_dashboard(args)
     if args.command == "status":

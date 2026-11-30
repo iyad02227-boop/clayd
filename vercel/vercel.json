@@ -11,6 +11,7 @@
     { "source": "/signup", "destination": "/signup.html" },
     { "source": "/login", "destination": "/login.html" },
     { "source": "/download", "destination": "/download.html" },
+    { "source": "/app", "destination": "/app.html" },
     { "source": "/api/tunnel/control", "destination": "/api/tunnel/control" },
     { "source": "/api/tunnel/health", "destination": "/api/tunnel/health" },
     { "source": "/api/tunnel/:name/", "destination": "/api/tunnel/:name?__path=/" },

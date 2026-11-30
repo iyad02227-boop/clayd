@@ -70,14 +70,16 @@ export function passwordVerifier(email, password) {
   return crypto.scryptSync(material, 'clayd-api-key-v1', 32).subarray(0, 16).toString('base64url');
 }
 
-export function createApiKey({ name, email, password }) {
+export function createApiKey({ name, email, password, label, id }) {
   if (!secret()) throw new Error('AUTH_TOKEN is not configured');
   const payload = Buffer.from(JSON.stringify({
     v: 1,
     u: String(name || 'clayd-user').slice(0, 64),
     e: String(email).trim().toLowerCase(),
     p: passwordVerifier(email, password),
-    iat: Date.now()
+    iat: Date.now(),
+    ...(id ? { k: String(id).slice(0, 64) } : {}),
+    ...(label ? { l: String(label).slice(0, 48) } : {})
   })).toString('base64url');
   const sig = crypto.createHmac('sha256', secret()).update(payload).digest('base64url');
   return PREFIX + payload + '.' + sig;
@@ -104,7 +106,16 @@ export function verifyApiKey(key) {
   if (data.v !== 1 || typeof data.e !== 'string' || typeof data.u !== 'string') {
     return { ok: false, reason: 'invalid-key' };
   }
-  return { ok: true, account: { name: data.u, email: data.e, created: data.iat } };
+  return {
+    ok: true,
+    account: {
+      name: data.u,
+      email: data.e,
+      created: data.iat,
+      id: data.k || '',
+      label: data.l || ''
+    }
+  };
 }
 
 export function verifyCredentials(key, email, password) {

@@ -1,18 +1,18 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
-import { verifyApiKey, isMasterToken } from '../../lib/auth.js';
+import { verifyApiKey, isMasterToken, keyFromRequest } from '../../lib/auth.js';
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 60_000;
 const SUBDOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const RESERVED = new Set(['control', 'health', 'admin']);
+const RESERVED = new Set(['control', 'health', 'admin', 'list', 'stop']);
 const DROP = new Set([
   'host', 'connection', 'proxy-connection', 'keep-alive', 'transfer-encoding',
   'upgrade', 'content-length', 'te', 'trailer'
 ]);
 
-/** name -> WebSocket */
+/** name -> { ws, account, requests, started } */
 const tunnels = new Map();
 /** request id -> { resolve, reject, timer, ws } */
 const pending = new Map();
@@ -112,10 +112,15 @@ wss.on('connection', (ws, request, info) => {
     authorized = true;
     clearTimeout(authTimer);
     const existing = tunnels.get(name);
-    if (existing && existing.readyState === WebSocket.OPEN && existing !== ws) {
-      existing.close(1000, 'replaced');
+    if (existing && existing.ws.readyState === WebSocket.OPEN && existing.ws !== ws) {
+      existing.ws.close(1000, 'replaced');
     }
-    tunnels.set(name, ws);
+    tunnels.set(name, {
+      ws,
+      account: { name: account.name || 'clayd-user', email: account.email || '' },
+      requests: 0,
+      started: Date.now()
+    });
     send(ws, {
       type: 'registered',
       subdomain: name,
@@ -162,7 +167,8 @@ wss.on('connection', (ws, request, info) => {
 
   ws.on('close', () => {
     clearTimeout(authTimer);
-    if (tunnels.get(name) === ws) tunnels.delete(name);
+    const entry = tunnels.get(name);
+    if (entry && entry.ws === ws) tunnels.delete(name);
     rejectPendingFor(ws, 'tunnel-disconnected');
   });
 
@@ -176,11 +182,13 @@ async function handlePublicRequest(req, res, url, parts) {
     return;
   }
 
-  const ws = tunnels.get(name);
+  const entry = tunnels.get(name);
+  const ws = entry && entry.ws;
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     json(res, 502, { error: 'tunnel-offline', name });
     return;
   }
+  entry.requests += 1;
   if (pending.size >= 64) {
     json(res, 503, { error: 'too-many-requests' });
     return;
@@ -257,6 +265,46 @@ const server = http.createServer((req, res) => {
       auth: 'api-key',
       tunnels: tunnels.size
     });
+    return;
+  }
+
+  if (parts[0] === 'api' && parts[1] === 'tunnel' && parts[2] === 'list') {
+    const auth = verifyApiKey(keyFromRequest(req));
+    if (!auth.ok) {
+      json(res, 401, { ok: false, error: 'Missing or invalid API key.' });
+      return;
+    }
+    const email = auth.account.email;
+    const list = [...tunnels.entries()]
+      .filter(([, entry]) => entry.account.email === email)
+      .map(([name, entry]) => ({
+        name,
+        account: entry.account.name,
+        requests: entry.requests,
+        started: new Date(entry.started).toISOString(),
+        url: `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}/api/tunnel/${name}/`
+      }));
+    json(res, 200, { ok: true, tunnels: list });
+    return;
+  }
+
+  if (parts[0] === 'api' && parts[1] === 'tunnel' && parts[2] === 'stop') {
+    const auth = verifyApiKey(keyFromRequest(req));
+    if (!auth.ok) {
+      json(res, 401, { ok: false, error: 'Missing or invalid API key.' });
+      return;
+    }
+    const name = String(new URL(req.url, 'http://localhost').searchParams.get('name') || '');
+    const entry = tunnels.get(name);
+    if (!entry || entry.account.email !== auth.account.email) {
+      json(res, 404, { ok: false, error: 'Tunnel not found.' });
+      return;
+    }
+    try {
+      entry.ws.close(1000, 'stopped-by-api');
+    } catch {}
+    tunnels.delete(name);
+    json(res, 200, { ok: true, stopped: name });
     return;
   }
 

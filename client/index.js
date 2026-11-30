@@ -167,6 +167,11 @@ function handleMessage(message) {
     case 'ping':
       send({ type: 'pong' });
       break;
+    case 'stop':
+      log('stopped by dashboard');
+      stop = true;
+      ws.close();
+      break;
     case 'request':
       try {
         forwardRequest(message);
