@@ -122,7 +122,7 @@ html[data-theme=dark]{filter:invert(1);color-scheme:dark}
   document.getElementById('invite-field').style.display=needsInvite?'block':'none';
   if(!open){
    notice.classList.add('show');
-   notice.innerHTML='Registration is closed. The relay owner must set <code>SIGNUP_CODE</code> to open invite-only sign-up. You can still <a href="/login">sign in with an API key</a>.';
+   notice.innerHTML='Registration is closed. To open it, add <code>SIGNUP_CODE</code> in Vercel → Project → Settings → Environment Variables, then redeploy. You can still <a href="/login">sign in with an API key</a>.';
    btn.disabled=true;
   }else if(!d.storage){
    notice.classList.add('show');
