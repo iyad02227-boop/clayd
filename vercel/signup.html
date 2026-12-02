@@ -2,12 +2,173 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="0; url=/login">
-<title>Registration closed — Clayd</title>
-<style>html{background:#fff;color:#000;font-family:"Segoe UI",system-ui,Arial,sans-serif}body{display:grid;place-items:center;min-height:100vh;margin:0}a{color:#000}</style>
+<meta name="theme-color" content="#ffffff"><title>Create account — Clayd</title>
+<style>
+:root{--line:#e5e5e5;--surface:#f5f5f5;--ink:#000;--muted:#737373}
+*{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#fff;color:var(--ink);font-family:"Geist","Segoe UI",system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:grid;place-items:center;padding:28px}
+.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace}
+#loader{position:fixed;inset:0;background:#fff;display:grid;place-items:center;z-index:99;transition:opacity .45s}#loader.done{opacity:0;pointer-events:none}
+.loadmark{text-align:center}.loadmark svg{width:96px;height:40px}.loadmark path{stroke-dasharray:220;stroke-dashoffset:220;animation:draw .75s forwards}.loadmark circle{opacity:0;animation:fade .25s .6s forwards}.loadmark strong{display:block;margin-top:20px;font-size:44px;letter-spacing:-.045em;opacity:0;transform:translateY(10px);animation:rise .55s .5s forwards}.loadmark small{display:block;margin-top:10px;color:var(--muted);font-size:11px;letter-spacing:.18em;text-transform:uppercase;opacity:0;animation:fade .4s .85s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:1}}@keyframes rise{to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#loader *{animation:none!important;opacity:1;stroke-dashoffset:0}}
+.shell{width:min(980px,100%);display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.06)}
+.left{border-right:1px solid var(--line);background:var(--surface);padding:40px;display:flex;flex-direction:column;justify-content:space-between;min-height:620px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:19px;letter-spacing:-.03em}.brand svg{width:72px;height:30px}
+blockquote{margin:44px 0 0;font-size:22px;line-height:1.5;letter-spacing:-.03em}blockquote span{background:#000;color:#fff;padding:0 6px}
+.left p{color:var(--muted);font-size:13px;line-height:1.8;margin-top:20px}
+.points{margin-top:26px;display:grid;gap:11px}.point{font-size:13px;display:flex;gap:10px}.point b{font-family:monospace}
+.right{padding:38px 44px;display:flex;flex-direction:column;justify-content:center}
+h1{margin:0 0 6px;font-size:27px;letter-spacing:-.03em;font-weight:600}.sub{color:var(--muted);font-size:14px;margin:0 0 20px;line-height:1.7}
+label{display:block;font-size:12px;font-weight:500;margin-bottom:7px}
+input{width:100%;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);outline:none;font-size:13px}
+input:focus{border-color:var(--ink)}input:disabled{background:var(--surface);color:var(--muted)}
+.field{margin-bottom:14px}
+button.primary{height:40px;width:100%;border:0;border-radius:4px;background:var(--ink);color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+button.primary:hover:not(:disabled){background:#171717}button.primary:disabled{opacity:.45;cursor:not-allowed}
+.err{color:var(--ink);font-size:12px;min-height:17px;margin:12px 0 4px}
+.ok{color:var(--ink);font-size:12px;min-height:17px;margin:12px 0 4px;font-weight:600}
+.lock{display:none;border:1px solid var(--ink);border-radius:4px;padding:11px 12px;font-size:12px;margin:0 0 14px;font-weight:600}.lock.show{display:block}
+.notice{display:none;border:1px solid var(--ink);border-radius:4px;padding:11px 12px;font-size:12px;margin:0 0 14px;line-height:1.7}.notice.show{display:block}
+.rules{color:var(--muted);font-size:11px;line-height:1.7;margin:-4px 0 14px}
+.switch{margin:16px 0 0;font-size:12px;color:var(--muted)}.switch a{color:var(--ink);font-weight:600}
+.hint{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.8}.hint code{background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:2px 5px}
+@media(max-width:820px){.shell{grid-template-columns:1fr}.left{display:none}.right{padding:32px 24px}}
+</style>
+<style>
+html[data-theme=dark]{filter:invert(1);color-scheme:dark}
+#clayd-tools{position:fixed;right:16px;bottom:16px;z-index:200;display:flex;gap:8px;align-items:center}
+#clayd-tools button{height:34px;padding:0 12px;border:1px solid #e5e5e5;border-radius:4px;background:#fff;color:#000;font:12px "Segoe UI",system-ui,Arial,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+#clayd-tools button:hover{border-color:#000}
+#clayd-tools .dot{width:12px;height:12px;border:1px solid #000;border-radius:50%;background:linear-gradient(90deg,#000 50%,#fff 50%)}
+#clayd-tools [hidden]{display:none!important}
+</style>
 </head>
 <body>
-<p>Registration is closed. <a href="/login">Activate your API key instead →</a></p>
-<script>location.replace('/login')</script>
+<div id="loader"><div class="loadmark">
+<svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg>
+<strong>Clayd</strong><small>Creating account</small></div></div>
+<main class="shell">
+<aside class="left">
+<div class="brand"><svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg> Clayd</div>
+<div><blockquote>“One name.<br>One <span>password</span>.<br>Every tunnel.”</blockquote>
+<div class="points"><div class="point"><b>01</b><span>Your password is stored as a salted scrypt hash, never as text.</span></div><div class="point"><b>02</b><span>Signing in mints a fresh signed API key with an expiry date.</span></div><div class="point"><b>03</b><span>Without account storage the key is sealed in this browser.</span></div></div></div>
+<p>Invite-only registration. Dashboard, download and help are always in English.</p>
+</aside>
+<section class="right">
+<h1>Create account</h1><p class="sub">Pick a name and a password. The relay creates the account and returns a signed API key for <code class="mono">clayd</code>.</p>
+<div class="notice" id="notice" role="status"></div>
+<div class="lock" id="lock" role="alert"></div>
+<form id="sf" novalidate>
+<div class="field"><label for="s-name">Account name</label><input id="s-name" autocomplete="username" spellcheck="false" placeholder="your-name"></div>
+<p class="rules">3–32 characters. Lowercase letters, digits, hyphen or underscore. Must start with a letter or digit.</p>
+<div class="field"><label for="s-password">Password</label><input id="s-password" type="password" autocomplete="new-password" placeholder="At least 10 characters"></div>
+<div class="field"><label for="s-confirm">Confirm password</label><input id="s-confirm" type="password" autocomplete="new-password" placeholder="Repeat the password"></div>
+<div class="field" id="invite-field"><label for="s-invite">Invite code</label><input id="s-invite" class="mono" autocomplete="off" spellcheck="false" placeholder="From the relay owner"></div>
+<div class="err" id="err" role="alert"></div><div class="ok" id="ok"></div>
+<button class="primary" id="create" type="submit">Create account</button>
+<p class="switch">Already have an account? <a href="/login">Sign in</a></p>
+<p class="hint">Passwords cannot be recovered. Keep the API key shown in the dashboard somewhere safe, because it is the credential the CLI uses.</p>
+</form>
+</section>
+</main>
+<script src="/clayd-vault.js"></script>
+<script>
+(function(){
+ var l=document.getElementById('loader');function done(){l.classList.add('done');setTimeout(function(){l.remove()},500)}
+ if(document.readyState==='complete')setTimeout(done,550);else window.addEventListener('load',function(){setTimeout(done,550)});
+
+ var nameInput=document.getElementById('s-name'),passInput=document.getElementById('s-password'),confirmInput=document.getElementById('s-confirm');
+ var inviteInput=document.getElementById('s-invite'),btn=document.getElementById('create');
+ var err=document.getElementById('err'),out=document.getElementById('ok'),lock=document.getElementById('lock');
+ var notice=document.getElementById('notice');var busy=false,open=true,needsInvite=true;
+
+ function guard(){try{return JSON.parse(localStorage.getItem('clayd_guard')||'{}')}catch(e){return {}}}
+ function setGuard(g){localStorage.setItem('clayd_guard',JSON.stringify(g))}
+ function tick(){
+  var g=guard(),left=Math.max(0,Math.ceil(((g.until||0)-Date.now())/1000));
+  if(left>0){lock.classList.add('show');lock.textContent='Too many failed attempts. Try again in '+left+'s.';btn.disabled=true}
+  else{lock.classList.remove('show');if(open)btn.disabled=false;if(g.until)localStorage.removeItem('clayd_guard')}
+ }
+ setInterval(tick,250);tick();
+ function failed(d){
+  var g=guard();g.count=(g.count||0)+1;
+  if(d&&d.locked){g.until=Date.now()+((Number(d.retryAfter)||60)*1000);g.count=5}
+  else if(g.count>=5){g.until=Date.now()+60000;g.count=5}
+  setGuard(g);tick();
+  err.textContent=((d&&d.error)||'Could not create the account.')+(d&&d.remainingAttempts?' · attempts left: '+d.remainingAttempts:'');
+ }
+
+ function readKeys(){try{var v=JSON.parse(localStorage.getItem('clayd_keys')||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+ function readVaults(){try{var v=JSON.parse(localStorage.getItem('clayd_vaults')||'{}');return v&&typeof v==='object'?v:{}}catch(e){return {}}}
+ function storeSession(key,account){
+  localStorage.setItem('clayd_key',key);
+  localStorage.setItem('clayd_account',JSON.stringify(account||{}));
+  var vault=readKeys();
+  if(!vault.some(function(x){return x.key===key}))vault.unshift({label:'Primary key',key:key,created:Date.now(),expires:account&&account.expires?account.expires:null});
+  localStorage.setItem('clayd_keys',JSON.stringify(vault));
+  localStorage.removeItem('clayd_guard');
+ }
+ async function seal(name,password,key,account){
+  if(!window.ClaydVault)return;
+  var vaults=readVaults();
+  vaults[name]=await window.ClaydVault.seal(password,{v:1,name:name,key:key,account:account||{},created:Date.now()});
+  localStorage.setItem('clayd_vaults',JSON.stringify(vaults));
+ }
+
+ fetch('/api/auth/config').then(function(r){return r.json()}).then(function(d){
+  if(!d||!d.ok)return;
+  needsInvite=d.signup==='invite';
+  open=d.signup!=='closed';
+  document.getElementById('invite-field').style.display=needsInvite?'block':'none';
+  if(!open){
+   notice.classList.add('show');
+   notice.innerHTML='Registration is closed. The relay owner must set <code>SIGNUP_CODE</code> to open invite-only sign-up. You can still <a href="/login">sign in with an API key</a>.';
+   btn.disabled=true;
+  }else if(!d.storage){
+   notice.classList.add('show');
+   notice.innerHTML='This relay has no account database. Your account will be sealed in this browser with your password; other devices need the API key.';
+  }
+ }).catch(function(){}).finally(function(){tick()});
+
+ document.getElementById('sf').addEventListener('submit',async function(e){
+  e.preventDefault();if(busy||!open)return;
+  err.textContent='';out.textContent='';
+  var name=nameInput.value.trim().toLowerCase(),password=passInput.value,confirm=confirmInput.value;
+  if(!/^[a-z0-9][a-z0-9_-]{2,31}$/.test(name)){err.textContent='Name must be 3–32 characters: lowercase letters, digits, hyphen or underscore, starting with a letter or digit.';return}
+  if(password.length<10){err.textContent='Password must be at least 10 characters.';return}
+  if(password!==confirm){err.textContent='The passwords do not match.';return}
+  if(needsInvite&&!inviteInput.value.trim()){err.textContent='Enter the invite code.';return}
+  busy=true;btn.disabled=true;btn.textContent='Creating…';
+  try{
+   var r=await fetch('/api/auth/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,password:password,invite:inviteInput.value.trim(),ttlDays:30})});
+   var d=await r.json();
+   if(!r.ok||!d.ok){failed(d);return}
+   storeSession(d.key,d.account||{});
+   try{await seal(name,password,d.key,d.account||{})}catch(x){}
+   out.textContent=d.mode==='server'?'Account created. Opening dashboard…':'Account created and sealed in this browser. Opening dashboard…';
+   setTimeout(function(){location.href='/app'},900);
+  }catch(x){err.textContent='Network error. Please retry.'}
+  finally{busy=false;btn.textContent='Create account';tick()}
+ });
+
+ var saved=localStorage.getItem('clayd_account');if(saved){try{var a=JSON.parse(saved);if(a&&a.name)nameInput.value=a.name}catch(e){}}
+})();
+</script>
+<script>
+(function(){
+ var root=document.documentElement,meta=document.querySelector('meta[name="theme-color"]');
+ function isDark(){return localStorage.getItem('clayd_theme')==='dark'}
+ function apply(){var d=isDark();root.setAttribute('data-theme',d?'dark':'light');if(meta)meta.setAttribute('content',d?'#000':'#fff');var b=document.getElementById('clayd-theme');if(b){b.querySelector('.label').textContent=d?'Dark':'Light';b.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode');b.title='Manual mode — saved on this device'}}
+ var bar=document.createElement('div');bar.id='clayd-tools';
+ var theme=document.createElement('button');theme.id='clayd-theme';theme.type='button';theme.innerHTML='<span class="dot"></span><span class="label">Light</span>';bar.appendChild(theme);
+ var logout=document.createElement('button');logout.id='clayd-logout';logout.type='button';logout.textContent='Sign out';bar.appendChild(logout);
+ document.body.appendChild(bar);
+ theme.addEventListener('click',function(){localStorage.setItem('clayd_theme',isDark()?'light':'dark');apply()});
+ function refresh(){logout.hidden=!localStorage.getItem('clayd_key')}
+ logout.addEventListener('click',function(){['clayd_key','clayd_account','clayd_keys','clayd_tunnels','clayd_guard'].forEach(function(k){localStorage.removeItem(k)});location.href='/login'});
+ refresh();window.addEventListener('storage',function(){refresh();apply()});
+ apply();
+})();
+</script>
 </body>
 </html>

@@ -7,9 +7,6 @@
       "maxDuration": 300
     }
   },
-  "redirects": [
-    { "source": "/signup", "destination": "/login", "permanent": false }
-  ],
   "headers": [
     {
       "source": "/downloads/(.*\\.tar\\.gz)",
@@ -40,6 +37,7 @@
   ],
   "rewrites": [
     { "source": "/login", "destination": "/login.html" },
+    { "source": "/signup", "destination": "/signup.html" },
     { "source": "/download", "destination": "/download.html" },
     { "source": "/app", "destination": "/app.html" },
     { "source": "/api/tunnel/control", "destination": "/api/tunnel/control" },

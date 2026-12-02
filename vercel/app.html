@@ -125,6 +125,7 @@ html[data-theme=dark]{filter:invert(1);color-scheme:dark}
 </main>
 </div>
 <div class="toast" id="toast">Copied</div>
+<script src="/clayd-vault.js"></script>
 <script>
 (function(){
 var KEY=localStorage.getItem('clayd_key');
@@ -185,6 +186,7 @@ document.getElementById('create-key').addEventListener('click',async function(){
   if(!r.ok||!d.ok){guardFail(d);say(d.error||'Could not create key');return}
   guardOK();
   VAULT.unshift({label:d.label||label||'Key',key:d.key,created:Date.now(),expires:d.expires});saveVault();
+  try{if(window.ClaydVault&&pw){var acc=JSON.parse(localStorage.getItem('clayd_account')||'{}');if(acc&&acc.name){var vs=JSON.parse(localStorage.getItem('clayd_vaults')||'{}')||{};vs[acc.name]=await window.ClaydVault.seal(pw,{v:1,name:acc.name,key:d.key,account:d.account||acc,created:Date.now()});localStorage.setItem('clayd_vaults',JSON.stringify(vs))}}}catch(e){}
   document.getElementById('new-password').value='';document.getElementById('new-label').value='';document.getElementById('create-panel').style.display='none';renderKeys();say('Key created · '+d.remaining);
  }catch(e){say('Network error')}finally{btn.disabled=false;btn.textContent='Create signed key';tick()}
 });

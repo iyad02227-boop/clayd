@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff"><title>Activate your key — Clayd</title>
+<meta name="theme-color" content="#ffffff"><title>Sign in — Clayd</title>
 <style>
 :root{--line:#e5e5e5;--surface:#f5f5f5;--ink:#000;--muted:#737373}
 *{box-sizing:border-box}html,body{margin:0;padding:0}body{background:#fff;color:var(--ink);font-family:"Geist","Segoe UI",system-ui,Arial,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:grid;place-items:center;padding:28px}
@@ -12,20 +12,32 @@
 @keyframes draw{to{stroke-dashoffset:0}}@keyframes fade{to{opacity:1}}@keyframes rise{to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#loader *{animation:none!important;opacity:1;stroke-dashoffset:0}}
 .shell{width:min(940px,100%);display:grid;grid-template-columns:1.05fr .95fr;border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,.06)}
-.left{border-right:1px solid var(--line);background:var(--surface);padding:40px;display:flex;flex-direction:column;justify-content:space-between;min-height:540px}
+.left{border-right:1px solid var(--line);background:var(--surface);padding:40px;display:flex;flex-direction:column;justify-content:space-between;min-height:560px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:19px;letter-spacing:-.03em}.brand svg{width:72px;height:30px}
 blockquote{margin:44px 0 0;font-size:22px;line-height:1.5;letter-spacing:-.03em}blockquote span{background:#000;color:#fff;padding:0 6px}
 .left p{color:var(--muted);font-size:13px;line-height:1.8;margin-top:20px}
 .points{margin-top:26px;display:grid;gap:11px}.point{font-size:13px;display:flex;gap:10px}.point b{font-family:monospace}
 .right{padding:40px 44px;display:flex;flex-direction:column;justify-content:center}
-h1{margin:0 0 6px;font-size:27px;letter-spacing:-.03em;font-weight:600}.sub{color:var(--muted);font-size:14px;margin:0 0 26px;line-height:1.7}
-label{display:block;font-size:12px;font-weight:500;margin-bottom:7px}input{width:100%;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);outline:none;font-size:13px}input:focus{border-color:var(--ink)}input:disabled{background:var(--surface);color:var(--muted)}
-button{height:40px;width:100%;border:0;border-radius:4px;background:var(--ink);color:#fff;font-weight:600;font-size:14px;cursor:pointer}button:hover:not(:disabled){background:#171717}button:disabled{opacity:.45;cursor:not-allowed}
-.err{color:var(--ink);font-size:12px;min-height:17px;margin:12px 0 4px}.ok{color:var(--ink);font-size:12px;min-height:17px;margin:12px 0 4px;font-weight:600}
+h1{margin:0 0 6px;font-size:27px;letter-spacing:-.03em;font-weight:600}.sub{color:var(--muted);font-size:14px;margin:0 0 18px;line-height:1.7}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin:0 0 20px}
+.tabs button{height:36px;border:0;background:#fff;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer}
+.tabs button+button{border-left:1px solid var(--line)}
+.tabs button[aria-selected="true"]{background:var(--ink);color:#fff}
+.tabpanel[hidden]{display:none!important}
+label{display:block;font-size:12px;font-weight:500;margin-bottom:7px}
+input{width:100%;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);outline:none;font-size:13px}
+input:focus{border-color:var(--ink)}input:disabled{background:var(--surface);color:var(--muted)}
+.field{margin-bottom:15px}
+button.primary{height:40px;width:100%;border:0;border-radius:4px;background:var(--ink);color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+button.primary:hover:not(:disabled){background:#171717}button.primary:disabled{opacity:.45;cursor:not-allowed}
+.err{color:var(--ink);font-size:12px;min-height:17px;margin:12px 0 4px}
+.ok{color:var(--ink);font-size:12px;min-height:17px;margin:12px 0 4px;font-weight:600}
 .lock{display:none;border:1px solid var(--ink);border-radius:4px;padding:11px 12px;font-size:12px;margin:0 0 14px;font-weight:600}
+.lock.show{display:block}
 .result{display:none;border:1px solid var(--line);border-radius:4px;padding:16px;margin-top:18px}.result.show{display:block}
 .result h3{margin:0 0 12px;font-size:14px}.result div{display:flex;justify-content:space-between;gap:14px;font-size:12px;padding:6px 0;border-bottom:1px solid var(--line)}.result div:last-child{border-bottom:0}.result span{color:var(--muted)}.result b{text-align:right;word-break:break-all}
-.hint{margin-top:18px;color:var(--muted);font-size:12px;line-height:1.8}.hint code{background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:2px 5px}
+.hint{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.8}.hint code{background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:2px 5px}
+.switch{margin:16px 0 0;font-size:12px;color:var(--muted)}.switch a{color:var(--ink);font-weight:600}
 @media(max-width:760px){.shell{grid-template-columns:1fr}.left{display:none}.right{padding:32px 24px}}
 </style>
 <style>
@@ -40,22 +52,39 @@ html[data-theme=dark]{filter:invert(1);color-scheme:dark}
 <body>
 <div id="loader"><div class="loadmark">
 <svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg>
-<strong>Clayd</strong><small>Activating key</small></div></div>
+<strong>Clayd</strong><small>Signing in</small></div></div>
 <main class="shell">
 <aside class="left">
 <div class="brand"><svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg> Clayd</div>
 <div><blockquote>“Publish a port.<br>Keep the <span>key</span>.<br>Forget the VPS.”</blockquote>
-<div class="points"><div class="point"><b>01</b><span>No registration. A signed key is the only credential.</span></div><div class="point"><b>02</b><span>The relay tells you the account and key expiry.</span></div><div class="point"><b>03</b><span>Five failed attempts trigger a 60 second cooldown.</span></div></div></div>
+<div class="points"><div class="point"><b>01</b><span>Sign in with a name and password, or activate an existing signed key.</span></div><div class="point"><b>02</b><span>The relay verifies the account, key fingerprint and expiry.</span></div><div class="point"><b>03</b><span>Five failed attempts trigger a 60 second cooldown.</span></div></div></div>
 <p>Dashboard, download and help are always in English.</p>
 </aside>
 <section class="right">
-<h1>Activate your key</h1><p class="sub">There is no sign-up. Paste the signed API key generated by your Clayd CLI and the relay will verify the account and its expiry.</p>
+<h1 id="title">Sign in</h1><p class="sub" id="sub">Use your Clayd account name and password. The relay checks the password and issues a fresh signed API key.</p>
+<div class="tabs" role="tablist">
+<button type="button" id="tab-account" role="tab" aria-selected="true" aria-controls="lf">Account</button>
+<button type="button" id="tab-key" role="tab" aria-selected="false" aria-controls="kf">API key</button>
+</div>
 <div class="lock" id="lock" role="alert"></div>
-<form id="kf" novalidate>
-<label for="key">API key</label><input id="key" class="mono" placeholder="clayd_…" autocomplete="off" spellcheck="false">
+
+<form id="lf" class="tabpanel" novalidate>
+<div class="field"><label for="l-name">Account name</label><input id="l-name" autocomplete="username" spellcheck="false" placeholder="your-name"></div>
+<div class="field"><label for="l-password">Password</label><input id="l-password" type="password" autocomplete="current-password" placeholder="Your password"></div>
 <div class="err" id="err" role="alert"></div><div class="ok" id="ok"></div>
-<button id="activate" type="submit">Verify &amp; activate</button>
+<button class="primary" id="login" type="submit">Sign in</button>
+<p class="switch">No account yet? <a href="/signup">Create one</a></p>
+<p class="hint" id="hint">Accounts created on this relay work on any device when the relay has account storage. Otherwise this browser keeps a password-sealed copy.</p>
 </form>
+
+<form id="kf" class="tabpanel" novalidate hidden>
+<div class="field"><label for="key">Signed API key</label><input id="key" class="mono" placeholder="clayd_..." autocomplete="off" spellcheck="false"></div>
+<div class="err" id="kerr" role="alert"></div><div class="ok" id="kok"></div>
+<button class="primary" id="activate" type="submit">Verify &amp; activate</button>
+<p class="switch">Have a name and password? <a href="#" id="to-account">Sign in with account</a></p>
+<p class="hint">The key is sent in an Authorization header, never in a URL. Get one with <code>clayd activate</code> or from the dashboard.</p>
+</form>
+
 <div class="result" id="result"><h3>Key accepted</h3>
 <div><span>Account</span><b id="r-name">—</b></div>
 <div><span>Email</span><b id="r-email">—</b></div>
@@ -63,56 +92,140 @@ html[data-theme=dark]{filter:invert(1);color-scheme:dark}
 <div><span>Time left</span><b id="r-left">—</b></div>
 <div><span>Fingerprint</span><b id="r-fp" class="mono">—</b></div>
 </div>
-<p class="hint">Need a key? Run <code>clayd setup</code> on your machine, or use the key printed by your existing CLI. Keys are signed with HMAC-SHA256 and sent in a header — never in a URL.</p>
 </section>
 </main>
+<script src="/clayd-vault.js"></script>
 <script>
 (function(){
  var l=document.getElementById('loader');function done(){l.classList.add('done');setTimeout(function(){l.remove()},500)}
  if(document.readyState==='complete')setTimeout(done,550);else window.addEventListener('load',function(){setTimeout(done,550)});
- var keyInput=document.getElementById('key'),btn=document.getElementById('activate'),err=document.getElementById('err'),out=document.getElementById('ok'),lock=document.getElementById('lock'),result=document.getElementById('result');
+
+ var root=document.getElementById('tab-account'),keyTab=document.getElementById('tab-key');
+ var lf=document.getElementById('lf'),kf=document.getElementById('kf');
+ var nameInput=document.getElementById('l-name'),passInput=document.getElementById('l-password');
+ var keyInput=document.getElementById('key'),result=document.getElementById('result');
+ var loginBtn=document.getElementById('login'),activateBtn=document.getElementById('activate');
+ var err=document.getElementById('err'),out=document.getElementById('ok');
+ var kerr=document.getElementById('kerr'),kout=document.getElementById('kok');
+ var lock=document.getElementById('lock'),busy=false;
+
+ function failText(d,fallback){return (d&&d.error)||fallback}
  function guard(){try{return JSON.parse(localStorage.getItem('clayd_guard')||'{}')}catch(e){return {}}}
  function setGuard(g){localStorage.setItem('clayd_guard',JSON.stringify(g))}
  function tick(){
   var g=guard(),left=Math.max(0,Math.ceil(((g.until||0)-Date.now())/1000));
-  if(left>0){lock.style.display='block';lock.textContent='Too many failed attempts. Try again in '+left+'s.';keyInput.disabled=true;btn.disabled=true}
-  else{lock.style.display='none';keyInput.disabled=false;btn.disabled=false;if(g.until){localStorage.removeItem('clayd_guard')}}
+  if(left>0){lock.classList.add('show');lock.textContent='Too many failed attempts. Try again in '+left+'s.';nameInput.disabled=passInput.disabled=keyInput.disabled=true;loginBtn.disabled=activateBtn.disabled=true}
+  else{lock.classList.remove('show');nameInput.disabled=passInput.disabled=keyInput.disabled=false;loginBtn.disabled=activateBtn.disabled=false;if(g.until)localStorage.removeItem('clayd_guard')}
  }
  setInterval(tick,250);tick();
- function failed(d){
+ function failed(d,which){
   var g=guard();g.count=(g.count||0)+1;
   if(d&&d.locked){g.until=Date.now()+((Number(d.retryAfter)||60)*1000);g.count=5}
   else if(g.count>=5){g.until=Date.now()+60000;g.count=5}
   setGuard(g);tick();
-  err.textContent=(d&&d.error?d.error:'The key was rejected.')+(d&&d.remainingAttempts?' · attempts left: '+d.remainingAttempts:'');
+  var target=which==='key'?kerr:err;
+  target.textContent=failText(d,'The credentials were rejected.')+(d&&d.remainingAttempts?' · attempts left: '+d.remainingAttempts:'');
  }
- function finish(d){
+
+ function setTab(which){
+  var account=which!=='key';
+  root.setAttribute('aria-selected',account?'true':'false');
+  keyTab.setAttribute('aria-selected',account?'false':'true');
+  lf.hidden=!account;kf.hidden=account;
+  document.getElementById('title').textContent=account?'Sign in':'Activate a key';
+  document.getElementById('sub').textContent=account
+   ?'Use your Clayd account name and password. The relay checks the password and issues a fresh signed API key.'
+   :'Paste a signed API key generated by the CLI or the dashboard. The relay verifies the account and its expiry.';
+  err.textContent='';out.textContent='';kerr.textContent='';kout.textContent='';
+  (account?nameInput:keyInput).focus();
+ }
+ root.addEventListener('click',function(){setTab('account')});
+ keyTab.addEventListener('click',function(){setTab('key')});
+ document.getElementById('to-account').addEventListener('click',function(e){e.preventDefault();setTab('account')});
+
+ function readKeys(){try{var v=JSON.parse(localStorage.getItem('clayd_keys')||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+ function readVaults(){try{var v=JSON.parse(localStorage.getItem('clayd_vaults')||'{}');return v&&typeof v==='object'?v:{}}catch(e){return {}}}
+ function saveVaults(v){localStorage.setItem('clayd_vaults',JSON.stringify(v))}
+ function storeSession(key,account){
+  localStorage.setItem('clayd_key',key);
+  localStorage.setItem('clayd_account',JSON.stringify(account||{}));
+  var vault=readKeys();
+  if(!vault.some(function(x){return x.key===key}))vault.unshift({label:'Primary key',key:key,created:Date.now(),expires:account&&account.expires?account.expires:null});
+  localStorage.setItem('clayd_keys',JSON.stringify(vault));
   localStorage.removeItem('clayd_guard');
-  localStorage.setItem('clayd_key',d.key||keyInput.value.trim());
-  localStorage.setItem('clayd_account',JSON.stringify(d.account||{}));
-  var vault=[];try{vault=JSON.parse(localStorage.getItem('clayd_keys')||'[]');if(!Array.isArray(vault))vault=[]}catch(e){}
-  var k=d.key||keyInput.value.trim();if(!vault.some(function(x){return x.key===k})){vault.unshift({label:'Primary key',key:k,created:Date.now()});localStorage.setItem('clayd_keys',JSON.stringify(vault))}
-  var a=d.account||{};
-  document.getElementById('r-name').textContent=a.name||'—';
+ }
+ async function seal(name,password,key,account){
+  if(!window.ClaydVault||!password)return;
+  var vaults=readVaults();
+  vaults[name]=await window.ClaydVault.seal(password,{v:1,name:name,key:key,account:account||{},created:Date.now()});
+  saveVaults(vaults);
+ }
+ async function finish(key,account,name,password){
+  storeSession(key,account);
+  try{await seal(name,password,key,account)}catch(e){}
+  var a=account||{};
+  document.getElementById('r-name').textContent=a.name||name||'—';
   document.getElementById('r-email').textContent=a.email||'—';
   document.getElementById('r-expiry').textContent=a.expires?new Date(a.expires).toISOString().slice(0,10):'No expiry';
   document.getElementById('r-left').textContent=a.remaining||'—';
   document.getElementById('r-fp').textContent=a.fingerprint||'—';
-  result.classList.add('show');err.textContent='';out.textContent=d.message||'Key accepted. Opening dashboard…';
-  setTimeout(function(){location.href='/app'},1500);
+  result.classList.add('show');
+  err.textContent='';out.textContent='Signed in. Opening dashboard…';
+  setTimeout(function(){location.href='/app'},900);
  }
- document.getElementById('kf').addEventListener('submit',async function(e){
-  e.preventDefault();err.textContent='';out.textContent='';
-  var key=keyInput.value.trim();if(!key){err.textContent='Paste your API key first.';return}
-  btn.disabled=true;btn.textContent='Verifying…';
+ async function localUnlock(name,password){
+  var vaults=readVaults();
+  if(!vaults[name]||!window.ClaydVault)return null;
+  try{
+   var payload=await window.ClaydVault.open(password,vaults[name]);
+   if(!payload||String(payload.name||'').toLowerCase()!==name)return null;
+   return payload;
+  }catch(e){return null}
+ }
+ lf.addEventListener('submit',async function(e){
+  e.preventDefault();
+  if(busy)return;
+  err.textContent='';out.textContent='';
+  var name=nameInput.value.trim().toLowerCase(),password=passInput.value;
+  if(!name||!password){err.textContent='Enter your account name and password.';return}
+  busy=true;loginBtn.disabled=true;loginBtn.textContent='Checking…';
+  var serverError=null;
+  try{
+   var r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,password:password})});
+   var d=await r.json();
+   if(r.ok&&d.ok){await finish(d.key,d.account,name,password);return}
+   if(r.status===429){failed(d);return}
+   serverError=d;
+  }catch(x){serverError={error:'Network error. Trying the account saved in this browser.'}}
+  try{
+   var payload=await localUnlock(name,password);
+   if(payload){await finish(payload.key,payload.account||{},name,password);return}
+   failed(serverError,'Wrong name or password.');
+   if(serverError&&serverError.code==='local-only')err.textContent+=' This relay has no account database; create the account on this browser or use an API key.';
+  }finally{busy=false;loginBtn.textContent='Sign in';tick()}
+ });
+
+ kf.addEventListener('submit',async function(e){
+  e.preventDefault();
+  if(busy)return;
+  kerr.textContent='';kout.textContent='';
+  var key=keyInput.value.trim();if(!key){kerr.textContent='Paste your API key first.';return}
+  busy=true;activateBtn.disabled=true;activateBtn.textContent='Verifying…';
   try{
    var r=await fetch('/api/auth/me',{headers:{Authorization:'Bearer '+key}});
    var d=await r.json();
-   if(!r.ok||!d.ok){failed(d);return}
-   finish(Object.assign({key:key},d));
-  }catch(x){err.textContent='Network error. Please retry.'}finally{btn.textContent='Verify & activate';tick()}
+   if(!r.ok||!d.ok){failed(d,'key');return}
+   await finish(key,d.account,'', '');
+  }catch(x){kerr.textContent='Network error. Please retry.'}
+  finally{busy=false;activateBtn.textContent='Verify & activate';tick()}
  });
- var saved=localStorage.getItem('clayd_key');if(saved){keyInput.value=saved;out.textContent='A key is saved in this browser.'}
+
+ fetch('/api/auth/config').then(function(r){return r.json()}).then(function(d){
+  if(d&&d.signup==='invite')document.getElementById('hint').textContent='Named accounts are invite-only on this relay. Ask the owner for a code, or activate an API key.';
+  else if(d&&d.signup==='closed')document.getElementById('hint').textContent='Named accounts are closed on this relay. Activate an existing API key, or ask the owner to set SIGNUP_CODE.';
+ }).catch(function(){});
+
+ var saved=localStorage.getItem('clayd_key');if(saved){keyInput.value=saved}
 })();
 </script>
 <script>
