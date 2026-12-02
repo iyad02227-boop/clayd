@@ -24,6 +24,7 @@ import os
 import queue
 import re
 import secrets
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -37,7 +38,28 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+def app_root() -> Path:
+    """Where the engine files live.
+
+    A PyInstaller one-file build runs from a temporary extraction dir, so the
+    bundled client/shared/node_modules sit next to the executable instead.
+    """
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def node_command() -> str:
+    override = os.environ.get("CLAYD_NODE")
+    if override:
+        return override
+    bundled = app_root() / "node"
+    if bundled.is_file():
+        return str(bundled)
+    return shutil.which("node") or shutil.which("nodejs") or "node"
+
+
+ROOT = app_root()
 CONFIG_DIR = Path.home() / ".clayd"
 CONFIG_FILE = CONFIG_DIR / "config.json"
 DB_FILE = CONFIG_DIR / "clayd.db"
@@ -300,14 +322,6 @@ def remote_activate(cfg: dict, key: str, server=None):
     return data
 
 
-def remote_login(cfg: dict, email: str, password: str, server=None, ttl_days: int = 30):
-    status, data = http_request(api_url(cfg, "/api/auth/login", server), None, "POST",
-                                {"email": email, "password": password, "ttlDays": ttl_days})
-    if status != 200 or not data.get("ok"):
-        raise ApiError(status, data)
-    return data
-
-
 def remote_verify(cfg: dict, key: str, server=None):
     status, data = http_request(api_url(cfg, "/api/auth/me", server), key, "GET")
     if status != 200 or not data.get("ok"):
@@ -354,20 +368,9 @@ def cmd_activate(args):
 
 
 def cmd_login(args):
-    cfg = load_config()
-    email = args.email or input("   Email address: ").strip()
-    password = args.password or getpass.getpass("   Password: ")
-    try:
-        data = remote_login(cfg, email, password, args.server, getattr(args, "ttl_days", 30))
-    except Exception as e:
-        fail(f"Key issue failed: {describe_error(e)}")
-        return 1
-    account = data.get("account") or {}
-    save_account(account.get("name") or email.split("@")[0],
-                 account.get("email") or email, data["key"])
-    ok("Key saved in the local database.")
-    show_verified(data, data["key"])
-    return 0
+    fail("Registration and password login are closed. Use `clayd activate` with an existing key.")
+    fail("Create extra keys from the dashboard: /app → API keys.")
+    return 1
 
 
 def cmd_setup(args):
@@ -386,12 +389,7 @@ def cmd_setup(args):
     else:
         fail("Relay is not responding. Check the URL and try again.")
 
-    print("   Clayd has no registration. How do you want to get your key?")
-    print("     1) Paste an existing signed key (recommended)")
-    print("     2) Re-issue a key with email and password")
-    choice = input("   Choose 1/2 [1]: ").strip() or "1"
-    if choice == "2":
-        return cmd_login(argparse.Namespace(email=None, password=None, server=server, ttl_days=30))
+    print("   Clayd has no registration. Paste the signed key issued by your dashboard or CLI.")
     return cmd_activate(argparse.Namespace(api_key=None, server=server))
 
 
@@ -497,7 +495,7 @@ def cmd_expose(args):
         return 1
 
     ws = control_url(server)
-    cmd = ["node", str(CLIENT_JS), "--server", ws,
+    cmd = [node_command(), str(CLIENT_JS), "--server", ws,
            "--subdomain", name, "--target", target]
     env = os.environ.copy()
     env["CLAYD_API_KEY"] = api_key  # keep the secret out of the process command line
@@ -836,10 +834,10 @@ def build_parser():
     activate = sub.add_parser("activate", help="verify and save an existing API key (no registration)")
     activate.add_argument("--api-key")
     activate.add_argument("--server")
-    login = sub.add_parser("login", help="re-issue a key with email and password")
+    login = sub.add_parser("login", help="closed — use `clayd activate` with an existing key")
     login.add_argument("--email")
     login.add_argument("--password")
-    login.add_argument("--ttl-days", type=int, default=30, help="key lifetime in days (1-365)")
+    login.add_argument("--ttl-days", type=int, default=30, help="unused (registration is closed)")
     login.add_argument("--server")
     sub.add_parser("whoami", help="verify the active API key")
     sub.add_parser("logout", help="deactivate the local API key")

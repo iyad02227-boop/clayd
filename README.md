@@ -36,7 +36,7 @@ The demo page prints `press .....` in the `test.py` console and shows the measur
 | `https://clayd-rust.vercel.app/` | landing page + live relay status |
 | `/login` | activate an existing key; shows account, expiry, fingerprint |
 | `/signup` | redirects to `/login` (registration is closed) |
-| `/download` | Windows beta placeholder (binary not published yet) |
+| `/download` | Linux x64 build (tar.gz + checksum); Windows beta coming soon |
 | `/app` | hosted dashboard: tunnels refresh every second, key expiry and vault |
 
 No Google OAuth, no Vercel token prompt, no browser popups. The clayd site itself signs keys with the relay secret; the CLI stores them in `C:\Users\iyad0\.clayd\clayd.db`.
@@ -53,11 +53,25 @@ python clayd.py keys delete 0       # delete a local key
 python clayd.py dashboard           # hosted web dashboard (opens /app)
 python clayd.py dashboard --local   # legacy local dashboard at 127.0.0.1:7777
 python clayd.py setup               # reconfigure relay/key
-python clayd.py login --ttl-days 7  # re-issue a key with a chosen lifetime
 python clayd.py activate            # verify and save a key (no signup)
 ```
 
 `clayd.bat` works too: `clayd -i localhost:8080 -o -n myapp`.
+
+## Linux build
+
+`build-linux.sh` produces a portable x64 bundle: a PyInstaller one-file `clayd`
+binary (Python bundled), the Node engine, `node_modules/ws`, the demo site and
+`install.sh`. Run it on Linux or WSL:
+
+```bash
+./build-linux.sh                  # writes dist/clayd-linux-x64-1.0.0.tar.gz
+clayd -i localhost:8080 -o -n myapp
+```
+
+The script also copies the archive and its `.sha256` into `vercel/downloads/`
+so `/download` serves the latest build after a deploy. Node.js 18+ is still
+required at runtime. See `README-LINUX.md` for the end-user instructions.
 
 ## Security model
 
@@ -75,7 +89,7 @@ python clayd.py activate            # verify and save a key (no signup)
 1. Push this repo to GitHub.
 2. In Vercel: Import, set **Root Directory = `vercel`**, Framework = Other, add `AUTH_TOKEN` as a Production secret.
 3. Deploy. The site pages and `/api/auth/*` routes are included.
-4. On your machine: `python clayd.py setup` → point it at your URL → create an account.
+4. On your machine: `python clayd.py setup` → point it at your URL → paste a signed key.
 
 ## Free-tier notes
 

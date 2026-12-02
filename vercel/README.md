@@ -9,7 +9,7 @@ Public HTTPS relay + site pages. Root Directory must be `vercel`.
 | `/`, `/login`, `/download`, `/app` | static premium UI (inline CSS, no external requests) |
 | `/signup` | 302 redirect to `/login` — registration is closed |
 | `/api/auth/signup` | tombstone: 410, no account creation |
-| `/api/auth/login` | re-issues a key from email + password with optional `ttlDays` |
+| `/api/auth/login` | tombstone: 410, no registration or password login |
 | `/api/auth/key` | signs an extra key after password verification |
 | `/api/auth/me` | verifies a Bearer key; returns account, expiry, remaining time and fingerprint |
 | `/api/tunnel/health` | health + active tunnel count |

@@ -14,18 +14,26 @@
 nav{max-width:940px;margin:0 auto 42px;display:flex;align-items:center;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:19px;letter-spacing:-.03em}.brand svg{width:72px;height:30px}
 .btn{height:38px;padding:0 16px;border:1px solid var(--line);border-radius:4px;display:inline-flex;align-items:center;background:#fff;color:#000;font-size:13px;text-decoration:none}
-main{max-width:940px;margin:auto}h1{font-size:38px;letter-spacing:-.035em;margin:0 0 10px;font-weight:600}.lead{color:var(--muted);line-height:1.8;margin:0 0 32px;max-width:620px}
+main{max-width:940px;margin:auto}h1{font-size:38px;letter-spacing:-.035em;margin:0 0 10px;font-weight:600}.lead{color:var(--muted);line-height:1.8;margin:0 0 32px;max-width:640px}
 .hero{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .left,.right{padding:32px}.right{border-left:1px solid var(--line);background:var(--surface)}
 .os{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:5px 10px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:18px}
-h2{font-size:21px;letter-spacing:-.02em;margin:0 0 8px}.spec{color:var(--muted);font-size:13px;line-height:1.8;margin:0 0 24px}
-button{width:100%;height:42px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--muted);font-weight:600;cursor:not-allowed}
-.hint{text-align:center;color:var(--muted);font-size:12px;margin:12px 0 0}
+h2{font-size:21px;letter-spacing:-.02em;margin:0 0 8px}.spec{color:var(--muted);font-size:13px;line-height:1.8;margin:0 0 20px}
+.dl{display:flex;align-items:center;justify-content:center;width:100%;height:42px;border:1px solid #000;border-radius:4px;background:#000;color:#fff;font-weight:600;font-size:13px;text-decoration:none;transition:opacity .15s}
+.dl:hover{opacity:.82}
+button{width:100%;height:42px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--muted);font-weight:600;font-size:13px;cursor:not-allowed}
+.hint{text-align:center;color:var(--muted);font-size:12px;line-height:1.7;margin:12px 0 0}.hint code{background:#fff;border:none;padding:0}
+.facts{list-style:none;margin:18px 0 0;padding:16px 0 0;border-top:1px solid var(--line);display:grid;gap:8px;font-size:12px;color:var(--muted)}
+.facts li{display:flex;justify-content:space-between;gap:12px}.facts b{color:#000;font-weight:600}
+.steps{margin-top:22px;border:1px solid var(--line);border-radius:8px;padding:32px}
+.steps h2{font-size:17px;margin-bottom:18px}
 ol{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;gap:14px}li{position:relative;padding-left:38px;font-size:13px;line-height:1.7;color:#171717}
 li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;font-size:11px;font-weight:600}
-code{font-family:"JetBrains Mono",Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:3px;padding:2px 5px;font-size:12px}
+code{font-family:"JetBrains Mono",Consolas,monospace;background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:2px 5px;font-size:12px}
+pre{margin:10px 0 0;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:4px;overflow-x:auto;font-family:"JetBrains Mono",Consolas,monospace;font-size:12px;line-height:1.7}
+pre code{background:none;border:0;padding:0}
 a{color:#000;text-decoration:underline;text-underline-offset:3px}footer{max-width:940px;margin:32px auto 0;color:var(--muted);font-size:12px}
-@media(max-width:760px){.hero{grid-template-columns:1fr}.right{border-left:0;border-top:1px solid var(--line)}h1{font-size:31px}}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.right{border-left:0;border-top:1px solid var(--line)}h1{font-size:31px}.left,.right,.steps{padding:24px}}
 </style>
 <style>
 html[data-theme=dark]{filter:invert(1);color-scheme:dark}
@@ -43,13 +51,29 @@ html[data-theme=dark]{filter:invert(1);color-scheme:dark}
 <strong>Clayd</strong><small>Download</small></div></div>
 <nav><a class="brand" href="/"><svg viewBox="0 0 96 40" fill="none"><path d="M2 34L14 28L26 30L38 18L50 22L62 12L74 15L86 6L94 8" stroke="#000" stroke-linecap="square" stroke-width="2"/><circle cx="94" cy="8" r="2.5" fill="#000"/></svg> Clayd</a><a class="btn" href="/login">Activate key</a></nav>
 <main>
-<h1>Download Clayd</h1><p class="lead">The native Windows build is in beta and not published yet. The Python CLI is the supported way to run Clayd today.</p>
+<h1>Download Clayd</h1><p class="lead">The Linux build is ready. It ships a standalone <code>clayd</code> binary with the tunnel engine, the same relay, and the same signed-key security as the CLI. The Windows build is still in beta.</p>
 <div class="hero">
-<div class="left"><span class="os">Windows · x64 · beta</span><h2>clayd-setup.exe</h2><p class="spec">Single-file installer with the Node engine bundled. Adds <code>clayd</code> to PATH and stores your key securely.</p><button disabled>Download — coming soon</button><p class="hint">The binary is not published. This button is intentionally inactive.</p></div>
-<div class="right"><h2 style="font-size:16px;margin-bottom:16px">Use the CLI now</h2><ol><li>Get your signed key from your existing Clayd CLI.</li><li>Install Python 3 and Node.js.</li><li>Verify and save it: <code>clayd setup</code> — it prints the expiry.</li><li>Run <code>python test.py</code> then <code>clayd -i localhost:8080 -o -n myapp</code>.</li><li>Activate at <a href="/login">/login</a>, then open <a href="/app">your dashboard</a>.</li></ol></div>
+<div class="left"><span class="os">Linux · x64 · stable</span><h2>clayd-linux-x64-1.0.0.tar.gz</h2><p class="spec">Single archive with a self-contained binary (Python bundled), the Node tunnel engine, the demo site, and an installer. No root required.</p><a class="dl" href="/downloads/clayd-linux-x64-1.0.0.tar.gz" download>Download for Linux</a><p class="hint">SHA-256: <a class="mono" href="/downloads/clayd-linux-x64-1.0.0.tar.gz.sha256">verify checksum</a></p><ul class="facts"><li><span>Archive size</span><b>9.7 MB</b></li><li><span>Architecture</span><b>x86_64</b></li><li><span>glibc</span><b>2.31+</b></li><li><span>Runtime</span><b>Node.js 18+</b></li></ul></div>
+<div class="right"><span class="os">Windows · x64 · beta</span><h2>clayd-setup.exe</h2><p class="spec">Single-file installer with the Node engine bundled. Adds <code>clayd</code> to PATH and stores your key securely.</p><button disabled>Download — coming soon</button><p class="hint">The Windows binary is not published yet.<br>Use the CLI below for now.</p></div>
 </div>
+<section class="steps">
+<h2>Install on Linux</h2>
+<ol>
+<li>Check Node.js. The binary needs Node 18 or newer on <code>PATH</code>:
+<pre><code>node --version    # v18 or newer</code></pre></li>
+<li>Unpack the archive and install the launcher:
+<pre><code>tar -xzf clayd-linux-x64-1.0.0.tar.gz
+cd clayd-linux-x64-1.0.0
+./install.sh      # links clayd into ~/.local/bin</code></pre></li>
+<li>Activate your signed key — there is no registration:
+<pre><code>clayd setup       # relay URL + paste your key</code></pre></li>
+<li>Expose your local site, with a chosen public name:
+<pre><code>clayd -i localhost:8080 -o -n myapp</code></pre></li>
+<li>Open the printed URL, or manage tunnels at <a href="/app">/app</a>. Activate keys at <a href="/login">/login</a>.</li>
+</ol>
+</section>
 </main>
-<footer>Clayd · Windows beta planned · CLI available today.</footer>
+<footer>Clayd · Linux x64 available · Windows beta planned.</footer>
 <script>(function(){var l=document.getElementById('loader');function d(){l.classList.add('done');setTimeout(function(){l.remove()},500)}if(document.readyState==='complete')setTimeout(d,550);else window.addEventListener('load',function(){setTimeout(d,550)})})();</script>
 <script>
 (function(){
